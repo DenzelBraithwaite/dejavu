@@ -104,7 +104,7 @@ export const tutorialNodeSections: TutorialSection[] = [
         name: 'Audio',
         type: 'audio',
         description: 'Plays layered music or a sound effect without stopping existing audio.',
-        usage: 'Choose Music or Sound, select a library file, then configure volume, looping, fades, and an optional playback segment.'
+        usage: 'Choose Music or Sound, select a library file, then configure volume, looping, boomerang playback, fades, and an optional playback segment.'
       },
       {
         name: 'Image',

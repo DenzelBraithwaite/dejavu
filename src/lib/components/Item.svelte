@@ -8,9 +8,40 @@
   export let collapsed = false;
   export let badge = 0;
   export let label = 'Menu item';
+
+  let tooltipVisible = false;
+  let tooltipTop = 0;
+  let tooltipLeft = 0;
+
+  function showCollapsedTooltip(event: Event): void {
+    if (!collapsed) {
+      return;
+    }
+
+    const button = event.currentTarget as HTMLButtonElement;
+    const bounds = button.getBoundingClientRect();
+
+    tooltipTop = bounds.top + (bounds.height / 2);
+    tooltipLeft = bounds.right + 12;
+    tooltipVisible = true;
+  }
+
+  function hideCollapsedTooltip(): void {
+    tooltipVisible = false;
+  }
 </script>
 
-<button type="button" on:click class="item item-color__{color}" aria-label={label}>
+<button
+  class="item item-color__{color}"
+  class:collapsed
+  type="button"
+  aria-label={label}
+  on:click
+  on:mouseenter={showCollapsedTooltip}
+  on:mouseleave={hideCollapsedTooltip}
+  on:focus={showCollapsedTooltip}
+  on:blur={hideCollapsedTooltip}
+>
   {#if iconType === 'terminal'}
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="icon">
       <polyline points="4 17 10 11 4 5"/>
@@ -119,6 +150,15 @@
       <p class="item-text"><slot name="description">Brief description</slot></p>
     </div>
   {/if}
+
+  {#if collapsed && tooltipVisible}
+    <span
+      class="collapsed-tooltip"
+      style:top={`${tooltipTop}px`}
+      style:left={`${tooltipLeft}px`}
+      role="tooltip"
+    >{label}</span>
+  {/if}
 </button>
 
 <style lang="scss">
@@ -156,6 +196,12 @@
     &:active {
       transition-duration: 0.1s;
       border: 2px solid var(--yellow);
+    }
+
+    &.collapsed:hover,
+    &.collapsed:focus-visible {
+      margin: 0 0 8px;
+      transform: none;
     }
 
     .item-text-wrapper {
@@ -274,6 +320,23 @@
     font-weight: 800;
     line-height: 17px;
     text-align: center;
+  }
+
+  .collapsed-tooltip {
+    position: fixed;
+    z-index: 1000;
+    padding: 8px 11px;
+    color: #f8fbff;
+    background: #080f1b;
+    border: 1px solid #6f86a0;
+    border-radius: 4px;
+    box-shadow: 0 8px 22px #020617bb;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    translate: 0 -50%;
+    white-space: nowrap;
   }
 
   @media (max-width: 760px) {

@@ -1802,6 +1802,7 @@
         node.audioId ??= `${node.id}.audio`;
         node.audioLayer ??= 1;
         node.audioLoop ??= node.audioKind === 'music';
+        node.audioBoomerang ??= false;
         node.audioVolume ??= 1;
         node.fadeInSeconds ??= 0;
         node.fadeOutSeconds ??= 0;
@@ -4977,6 +4978,7 @@
           audioId: `${id}.audio`,
           audioLayer: 1,
           audioLoop: true,
+          audioBoomerang: false,
           audioVolume: 1,
           fadeInSeconds: 0,
           fadeOutSeconds: 0,
@@ -7215,6 +7217,14 @@
                 <input type="checkbox" bind:checked={selectedNode.audioLoop}>
                 Loop until stopped
               </label>
+              <label class="choice-disabled-toggle">
+                <input type="checkbox" bind:checked={selectedNode.audioBoomerang}>
+                Boomerang playback
+              </label>
+              <p class="inspector-help">
+                Boomerang plays forward and then backward. With Loop enabled,
+                it alternates forward and backward until a Stop Audio node runs.
+              </p>
               <label for="audio-range-mode">Playback duration</label>
               <select id="audio-range-mode" value={selectedNode.audioRangeMode} on:change={setAudioRangeMode}>
                 <option value="full">Full song / sound</option>
@@ -7726,6 +7736,10 @@
             <label class="choice-disabled-toggle">
               <input type="checkbox" bind:checked={selectedNode.audioLoop}>
               Loop
+            </label>
+            <label class="choice-disabled-toggle">
+              <input type="checkbox" bind:checked={selectedNode.audioBoomerang}>
+              Boomerang
             </label>
           </div>
         {/if}

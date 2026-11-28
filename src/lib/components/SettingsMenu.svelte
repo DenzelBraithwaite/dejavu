@@ -4,6 +4,10 @@
     updateAudioSettings
   } from '../stores/audio';
   import location from '../stores/location';
+  import {
+    storyPreferences,
+    updateStoryPreferences
+  } from '../stores/storyPreferences';
 
   function setVolume(
     setting: 'musicVolume' | 'soundsVolume',
@@ -100,13 +104,27 @@
       </article>
     </div>
 
-    <aside class="empty-library-notice">
-      <strong>AUDIO LIBRARY EMPTY</strong>
-      <p>
-        Preferences are active, but no story music or sound effects have been
-        assigned yet.
-      </p>
-    </aside>
+    <section class="story-preferences" aria-labelledby="story-preferences-title">
+      <div>
+        <p class="channel-code">INTERACTION SAFETY</p>
+        <h2 id="story-preferences-title">Confirm Dialogue Mode</h2>
+        <p>
+          Require two presses for Continue, choices, submitted responses, dice,
+          and other story actions. The first press marks the button with
+          <strong>Confirm |</strong>; the second performs the action.
+        </p>
+      </div>
+      <button
+        class:enabled={$storyPreferences.confirmDialogueMode}
+        type="button"
+        aria-pressed={$storyPreferences.confirmDialogueMode}
+        on:click={() => updateStoryPreferences({
+          confirmDialogueMode: !$storyPreferences.confirmDialogueMode
+        })}
+      >
+        {$storyPreferences.confirmDialogueMode ? 'ON' : 'OFF'}
+      </button>
+    </section>
   </div>
 </section>
 
@@ -218,29 +236,62 @@
     }
   }
 
-  .empty-library-notice {
-    max-width: 700px;
-    margin-top: 26px;
-    padding: 16px;
-    color: #aeb9c9;
-    background: #111827;
-    border-left: 3px solid #e0ad03;
+  .story-preferences {
+    margin-top: 34px;
+    padding: 22px;
+    background: #0c1322;
+    border: 1px solid #2c3b54;
 
-    strong {
-      color: #f8e69a;
-      font-size: 0.75rem;
-      letter-spacing: 1px;
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 24px;
+
+    h2,
+    p {
+      margin: 0;
     }
 
-    p {
-      margin-top: 6px;
-      line-height: 1.5;
+    h2 {
+      margin: 5px 0 10px;
+    }
+
+    p:last-child {
+      max-width: 68ch;
+      color: #aeb9c9;
+      line-height: 1.55;
+    }
+
+    button {
+      min-width: 82px;
+      padding: 10px 14px;
+      color: #d5deea;
+      background: #161d2b;
+      border: 1px solid #49566a;
+      border-radius: 4px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+
+      &.enabled {
+        color: #041712;
+        background: #55f09a;
+        border-color: #8affbd;
+      }
     }
   }
 
   @media (max-width: 720px) {
     .audio-grid {
       grid-template-columns: 1fr;
+    }
+
+    .story-preferences {
+      flex-direction: column;
+
+      button {
+        width: 100%;
+      }
     }
   }
 </style>

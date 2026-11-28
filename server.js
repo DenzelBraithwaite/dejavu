@@ -1139,6 +1139,7 @@ io.on('connection', (socket) => {
       }
 
       const fileName = createSaveFileName(saveName);
+      const cartridgeDirectory = getCartridgeSaveDirectory(campaignState.story.id);
       const temporaryFileName = `${fileName}.tmp`;
       const savedAt = new Date().toISOString();
       const saveDocument = {
@@ -1152,17 +1153,17 @@ io.on('connection', (socket) => {
         },
         campaign: campaignState
       };
-      await mkdir(savesDirectory, {
+      await mkdir(cartridgeDirectory, {
         recursive: true
       });
       await writeFile(
-        join(savesDirectory, temporaryFileName),
+        join(cartridgeDirectory, temporaryFileName),
         JSON.stringify(saveDocument, null, 2),
         'utf8'
       );
       await rename(
-        join(savesDirectory, temporaryFileName),
-        join(savesDirectory, fileName)
+        join(cartridgeDirectory, temporaryFileName),
+        join(cartridgeDirectory, fileName)
       );
       acknowledge({
         ok: true,
@@ -1177,17 +1178,29 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('campaign:list-saves', async (acknowledge = () => {}) => {
+  socket.on('campaign:list-saves', async (request = {}, callback = () => {}) => {
+    const acknowledge = typeof request === 'function' ? request : callback;
+
     try {
-      await mkdir(savesDirectory, {
+      const requestedStoryId = typeof request === 'object'
+        ? String(request?.storyId ?? activeStoryId ?? '')
+        : String(activeStoryId ?? '');
+
+      if (!requestedStoryId || requestedStoryId !== activeStoryId) {
+        throw new Error('Insert the matching cartridge before viewing its saves.');
+      }
+
+      const cartridgeDirectory = getCartridgeSaveDirectory(requestedStoryId);
+
+      await mkdir(cartridgeDirectory, {
         recursive: true
       });
-      const fileNames = (await readdir(savesDirectory))
+      const fileNames = (await readdir(cartridgeDirectory))
         .filter((fileName) => fileName.endsWith('.json'))
         .sort();
       const saves = await Promise.all(fileNames.map(async (fileName) => {
         try {
-          const contents = await readFile(join(savesDirectory, fileName), 'utf8');
+          const contents = await readFile(join(cartridgeDirectory, fileName), 'utf8');
           const document = JSON.parse(contents);
           const campaign = document.campaign ?? document;
 
@@ -1206,9 +1219,17 @@ io.on('connection', (socket) => {
           };
         }
       }));
+
+      const legacySaves = await listLegacyCartridgeSaves(requestedStoryId);
+      const savesByFileName = new Map();
+
+      for (const save of [...legacySaves, ...saves]) {
+        savesByFileName.set(save.fileName, save);
+      }
+
       acknowledge({
         ok: true,
-        saves
+        saves: [...savesByFileName.values()]
       });
     } catch (error) {
       acknowledge({
@@ -1218,13 +1239,33 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('campaign:load', async (fileName, acknowledge = () => {}) => {
+  socket.on('campaign:load', async (request, callback = () => {}) => {
+    const acknowledge = callback;
+
     try {
+      if (!activeStoryId) {
+        throw new Error('Insert a cartridge before loading one of its saves.');
+      }
+
+      const fileName = typeof request === 'string' ? request : request?.fileName;
+      const requestedStoryId = typeof request === 'object'
+        ? String(request?.storyId ?? activeStoryId)
+        : activeStoryId;
+
+      if (requestedStoryId !== activeStoryId) {
+        throw new Error('That save belongs to a different cartridge.');
+      }
+
       const safeFileName = createSaveFileName(fileName);
-      const contents = await readFile(join(savesDirectory, safeFileName), 'utf8');
+      const contents = await readScopedOrLegacySave(activeStoryId, safeFileName);
       const saveDocument = JSON.parse(contents);
-      campaignState = restoreCampaignState(saveDocument.campaign ?? saveDocument);
-      activeStoryId = campaignState.story.id;
+      const restoredCampaign = restoreCampaignState(saveDocument.campaign ?? saveDocument);
+
+      if (restoredCampaign.story?.id !== activeStoryId) {
+        throw new Error('That save belongs to a different cartridge.');
+      }
+
+      campaignState = restoredCampaign;
       activeStoryMode = campaignState.sessionMode ?? 'multiplayer';
       activeSoloPlayerId = campaignState.soloPlayerId ?? null;
 
@@ -2263,6 +2304,68 @@ function createSaveFileName(value) {
   }
 
   return `${normalized}.json`;
+}
+
+function getCartridgeSaveDirectory(storyId) {
+  const safeStoryId = String(storyId ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+
+  if (!safeStoryId) {
+    throw new Error('A cartridge is required before accessing saves.');
+  }
+
+  return join(savesDirectory, safeStoryId);
+}
+
+async function listLegacyCartridgeSaves(storyId) {
+  await mkdir(savesDirectory, {
+    recursive: true
+  });
+
+  const fileNames = (await readdir(savesDirectory, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+    .map((entry) => entry.name)
+    .sort();
+  const saves = [];
+
+  for (const fileName of fileNames) {
+    try {
+      const contents = await readFile(join(savesDirectory, fileName), 'utf8');
+      const document = JSON.parse(contents);
+      const campaign = document.campaign ?? document;
+      const savedStoryId = document.metadata?.storyId ?? campaign.story?.id;
+
+      if (savedStoryId !== storyId) {
+        continue;
+      }
+
+      saves.push({
+        fileName,
+        storyTitle: document.metadata?.storyTitle ?? campaign.story?.title ?? 'Unknown story',
+        mode: document.metadata?.mode ?? campaign.sessionMode ?? 'multiplayer',
+        savedAt: document.metadata?.savedAt ?? campaign.updatedAt ?? null
+      });
+    } catch {
+      // Unreadable legacy files do not belong in a cartridge's save list.
+    }
+  }
+
+  return saves;
+}
+
+async function readScopedOrLegacySave(storyId, fileName) {
+  try {
+    return await readFile(
+      join(getCartridgeSaveDirectory(storyId), fileName),
+      'utf8'
+    );
+  } catch {
+    return readFile(join(savesDirectory, fileName), 'utf8');
+  }
 }
 
 function synchronizeBillywigCompletionScene() {

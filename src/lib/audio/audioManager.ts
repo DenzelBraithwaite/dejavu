@@ -11,6 +11,7 @@ export type SceneAudio = {
   audioId?: string;
   audioLayer?: number;
   audioLoop?: boolean;
+  audioBoomerang?: boolean;
   audioVolume?: number;
   fadeInSeconds?: number;
   fadeOutSeconds?: number;
@@ -28,9 +29,16 @@ type ActiveAudio = {
   layer: number;
   volume: number;
   fadeFrame: number | null;
+  source: string;
   startSeconds: number;
   stopSeconds: number | null;
   shouldLoop: boolean;
+  shouldBoomerang: boolean;
+  direction: 'forward' | 'reverse';
+  durationSeconds: number;
+  boundaryInProgress: boolean;
+  reversedSourceUrl: string;
+  reversedSourcePromise: Promise<string> | null;
 };
 
 type TrackPlaybackSettings = {
@@ -240,9 +248,16 @@ function playTrack(
   }
 
   const track = createTrack(source, id, cue);
-  track.element.loop = track.shouldLoop && track.stopSeconds === null;
+  // Boundary handling is intentionally manual so full files and partial
+  // segments follow the same reliable loop and boomerang path.
+  track.element.loop = false;
   collection.set(id, track);
-  configureSegment(collection, track);
+  configurePlaybackBoundaries(collection, track);
+
+  if (track.shouldBoomerang) {
+    track.reversedSourcePromise = createReversedAudioUrl(track.source);
+  }
+
   scheduleNaturalFadeOut(track, cue.fadeOutSeconds ?? 0);
   prepareTrack(
     track,
@@ -251,12 +266,9 @@ function playTrack(
     cue.fadeInSeconds ?? 0
   );
 
-  const release = (): void => {
+  track.element.addEventListener('error', () => {
     releaseTrack(collection, id);
-  };
-
-  track.element.addEventListener('ended', release, { once: true });
-  track.element.addEventListener('error', release, { once: true });
+  }, { once: true });
 }
 
 function createTrack(source: string, id: string, cue: SceneAudio): ActiveAudio {
@@ -274,9 +286,16 @@ function createTrack(source: string, id: string, cue: SceneAudio): ActiveAudio {
     layer: clamp(Math.round(Number(cue.audioLayer ?? 1)), 1, 10),
     volume: clamp(Number(cue.audioVolume ?? 1), 0, 1),
     fadeFrame: null,
+    source,
     startSeconds,
     stopSeconds: configuredStop > startSeconds ? configuredStop : null,
-    shouldLoop: Boolean(cue.audioLoop)
+    shouldLoop: Boolean(cue.audioLoop),
+    shouldBoomerang: Boolean(cue.audioBoomerang),
+    direction: 'forward',
+    durationSeconds: 0,
+    boundaryInProgress: false,
+    reversedSourceUrl: '',
+    reversedSourcePromise: null
   };
 }
 
@@ -290,36 +309,245 @@ function createPlaybackElement(source: string): HTMLAudioElement {
   return element;
 }
 
-function configureSegment(
+function configurePlaybackBoundaries(
   collection: Map<string, ActiveAudio>,
   track: ActiveAudio
 ): void {
-  const seekToStart = (): void => {
-    if (track.startSeconds > 0 && track.element.currentTime < track.startSeconds) {
-      track.element.currentTime = track.startSeconds;
+  const synchronizeMetadata = (): void => {
+    if (track.direction === 'forward' && Number.isFinite(track.element.duration)) {
+      track.durationSeconds = track.element.duration;
     }
+
+    seekToDirectionStart(track);
   };
 
-  track.element.addEventListener('loadedmetadata', seekToStart, { once: true });
-  track.element.addEventListener('play', seekToStart);
+  track.element.addEventListener('loadedmetadata', synchronizeMetadata);
 
-  if (track.stopSeconds === null) {
+  track.element.addEventListener('timeupdate', () => {
+    const boundary = directionEndSeconds(track);
+
+    if (!Number.isFinite(boundary)
+      || track.element.currentTime < boundary - 0.025) {
+      return;
+    }
+
+    void handlePlaybackBoundary(collection, track);
+  });
+
+  track.element.addEventListener('ended', () => {
+    void handlePlaybackBoundary(collection, track);
+  });
+}
+
+async function handlePlaybackBoundary(
+  collection: Map<string, ActiveAudio>,
+  track: ActiveAudio
+): Promise<void> {
+  if (track.boundaryInProgress || collection.get(track.id) !== track) {
     return;
   }
 
-  track.element.addEventListener('timeupdate', () => {
-    if (track.element.currentTime < Number(track.stopSeconds)) {
+  track.boundaryInProgress = true;
+  track.element.pause();
+
+  if (track.shouldBoomerang && track.direction === 'forward') {
+    const reversedSourceUrl = await track.reversedSourcePromise;
+
+    if (collection.get(track.id) !== track) {
       return;
     }
 
-    if (track.shouldLoop) {
-      track.element.currentTime = track.startSeconds;
-      void safelyPlay(track.element);
+    if (reversedSourceUrl) {
+      track.reversedSourceUrl = reversedSourceUrl;
+      await switchTrackDirection(track, 'reverse', reversedSourceUrl);
+      track.boundaryInProgress = false;
       return;
     }
+  }
 
-    releaseTrack(collection, track.id);
+  if (track.shouldBoomerang
+    && track.direction === 'reverse'
+    && track.shouldLoop) {
+    await switchTrackDirection(track, 'forward', track.source);
+    track.boundaryInProgress = false;
+    return;
+  }
+
+  if (!track.shouldBoomerang && track.shouldLoop) {
+    seekToDirectionStart(track);
+    track.boundaryInProgress = false;
+    await safelyPlay(track.element);
+    return;
+  }
+
+  if (track.shouldBoomerang
+    && track.direction === 'forward'
+    && track.shouldLoop) {
+    // If reverse decoding fails, preserve the author's loop instead of ending.
+    seekToDirectionStart(track);
+    track.boundaryInProgress = false;
+    await safelyPlay(track.element);
+    return;
+  }
+
+  releaseTrack(collection, track.id);
+}
+
+async function switchTrackDirection(
+  track: ActiveAudio,
+  direction: 'forward' | 'reverse',
+  source: string
+): Promise<void> {
+  track.direction = direction;
+  track.element.loop = false;
+  track.element.src = source;
+  track.element.load();
+
+  await waitForMetadata(track.element);
+  seekToDirectionStart(track);
+
+  if (!storyAudioPaused) {
+    await safelyPlay(track.element);
+  }
+}
+
+function seekToDirectionStart(track: ActiveAudio): void {
+  const start = directionStartSeconds(track);
+
+  if (Number.isFinite(start)) {
+    track.element.currentTime = Math.max(0, start);
+  }
+}
+
+function directionStartSeconds(track: ActiveAudio): number {
+  if (track.direction === 'forward') {
+    return track.startSeconds;
+  }
+
+  return Math.max(0, track.durationSeconds - originalEndSeconds(track));
+}
+
+function directionEndSeconds(track: ActiveAudio): number {
+  if (track.direction === 'forward') {
+    return originalEndSeconds(track);
+  }
+
+  return Math.max(0, track.durationSeconds - track.startSeconds);
+}
+
+function originalEndSeconds(track: ActiveAudio): number {
+  return track.stopSeconds ?? track.durationSeconds;
+}
+
+function waitForMetadata(element: HTMLAudioElement): Promise<void> {
+  if (element.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    element.addEventListener('loadedmetadata', () => {
+      resolve();
+    }, { once: true });
   });
+}
+
+async function createReversedAudioUrl(source: string): Promise<string> {
+  try {
+    const response = await fetch(source);
+
+    if (!response.ok) {
+      return '';
+    }
+
+    const encodedAudio = await response.arrayBuffer();
+    const AudioContextConstructor = window.AudioContext
+      ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+
+    if (!AudioContextConstructor) {
+      return '';
+    }
+
+    const context = new AudioContextConstructor();
+    const decodedAudio = await context.decodeAudioData(encodedAudio.slice(0));
+    const reversedAudio = reverseAudioBuffer(context, decodedAudio);
+    const wave = encodeWaveFile(reversedAudio);
+
+    await context.close();
+    return URL.createObjectURL(new Blob([wave], { type: 'audio/wav' }));
+  } catch {
+    return '';
+  }
+}
+
+function reverseAudioBuffer(
+  context: AudioContext,
+  source: AudioBuffer
+): AudioBuffer {
+  const reversed = context.createBuffer(
+    source.numberOfChannels,
+    source.length,
+    source.sampleRate
+  );
+
+  for (let channelIndex = 0; channelIndex < source.numberOfChannels; channelIndex += 1) {
+    const channel = source.getChannelData(channelIndex);
+    const reversedChannel = reversed.getChannelData(channelIndex);
+
+    for (let sampleIndex = 0; sampleIndex < channel.length; sampleIndex += 1) {
+      reversedChannel[sampleIndex] = channel[channel.length - sampleIndex - 1];
+    }
+  }
+
+  return reversed;
+}
+
+function encodeWaveFile(buffer: AudioBuffer): ArrayBuffer {
+  const channelCount = buffer.numberOfChannels;
+  const bytesPerSample = 2;
+  const blockAlignment = channelCount * bytesPerSample;
+  const dataLength = buffer.length * blockAlignment;
+  const wave = new ArrayBuffer(44 + dataLength);
+  const view = new DataView(wave);
+  let offset = 0;
+
+  writeWaveText(view, 0, 'RIFF');
+  view.setUint32(4, 36 + dataLength, true);
+  writeWaveText(view, 8, 'WAVE');
+  writeWaveText(view, 12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channelCount, true);
+  view.setUint32(24, buffer.sampleRate, true);
+  view.setUint32(28, buffer.sampleRate * blockAlignment, true);
+  view.setUint16(32, blockAlignment, true);
+  view.setUint16(34, bytesPerSample * 8, true);
+  writeWaveText(view, 36, 'data');
+  view.setUint32(40, dataLength, true);
+  offset = 44;
+
+  for (let sampleIndex = 0; sampleIndex < buffer.length; sampleIndex += 1) {
+    for (let channelIndex = 0; channelIndex < channelCount; channelIndex += 1) {
+      const sample = Math.max(
+        -1,
+        Math.min(1, buffer.getChannelData(channelIndex)[sampleIndex])
+      );
+
+      view.setInt16(
+        offset,
+        sample < 0 ? sample * 0x8000 : sample * 0x7fff,
+        true
+      );
+      offset += bytesPerSample;
+    }
+  }
+
+  return wave;
+}
+
+function writeWaveText(view: DataView, offset: number, value: string): void {
+  for (let index = 0; index < value.length; index += 1) {
+    view.setUint8(offset + index, value.charCodeAt(index));
+  }
 }
 
 function prepareTrack(
@@ -388,7 +616,11 @@ function fadeTrack(
 
   const update = (now: number): void => {
     const progress = Math.min(1, (now - startedAt) / durationMs);
-    track.element.volume = startVolume + ((targetVolume - startVolume) * progress);
+    track.element.volume = clamp(
+      startVolume + ((targetVolume - startVolume) * progress),
+      0,
+      1
+    );
 
     if (progress < 1) {
       track.fadeFrame = requestAnimationFrame(update);
@@ -403,7 +635,7 @@ function fadeTrack(
 }
 
 function scheduleNaturalFadeOut(track: ActiveAudio, fadeOutSeconds: number): void {
-  if (track.shouldLoop || fadeOutSeconds <= 0) {
+  if (track.shouldLoop || track.shouldBoomerang || fadeOutSeconds <= 0) {
     return;
   }
 
@@ -436,6 +668,17 @@ function releaseTrack(collection: Map<string, ActiveAudio>, id: string): void {
   track.element.pause();
   pendingPlayback.delete(track.element);
   updatePlaybackBlockedState();
+
+  if (track.reversedSourceUrl) {
+    URL.revokeObjectURL(track.reversedSourceUrl);
+  } else if (track.reversedSourcePromise) {
+    void track.reversedSourcePromise.then((sourceUrl) => {
+      if (sourceUrl) {
+        URL.revokeObjectURL(sourceUrl);
+      }
+    });
+  }
+
   track.element.removeAttribute('src');
   track.element.load();
   collection.delete(id);

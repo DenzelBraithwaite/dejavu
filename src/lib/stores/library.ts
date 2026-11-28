@@ -83,6 +83,7 @@ export type StoryNode = {
   audioId?: string;
   audioLayer?: number;
   audioLoop?: boolean;
+  audioBoomerang?: boolean;
   audioVolume?: number;
   fadeInSeconds?: number;
   fadeOutSeconds?: number;

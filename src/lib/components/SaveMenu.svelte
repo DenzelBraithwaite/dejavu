@@ -17,11 +17,13 @@
   let statusMessage = '';
   let loading = false;
   let savesWereVisible = false;
+  let loadedStoryId = '';
 
   $: {
     const savesAreVisible = $location === (embedded ? 'settings' : 'saves');
 
-    if (savesAreVisible && !savesWereVisible) {
+    if (savesAreVisible
+      && (!savesWereVisible || loadedStoryId !== $libraryState.activeStoryId)) {
       refreshSaves();
     }
 
@@ -29,12 +31,16 @@
   }
 
   function refreshSaves(): void {
-    if (loading) {
+    if (loading || !$libraryState.activeStoryId) {
+      saves = [];
       return;
     }
 
     loading = true;
-    socket.emit('campaign:list-saves', (result: {
+    loadedStoryId = $libraryState.activeStoryId;
+    socket.emit('campaign:list-saves', {
+      storyId: $libraryState.activeStoryId
+    }, (result: {
       ok: boolean;
       saves?: SaveSummary[];
       error?: string;
@@ -71,7 +77,10 @@
   }
 
   function loadCampaign(fileName: string): void {
-    socket.emit('campaign:load', fileName, (result: {
+    socket.emit('campaign:load', {
+      fileName,
+      storyId: $libraryState.activeStoryId
+    }, (result: {
       ok: boolean;
       error?: string;
     }) => {
@@ -95,8 +104,8 @@
   <div class="saves-content">
     <h2 id="saves-title">Campaign saves</h2>
     <p class="description">
-      Saves are versioned JSON files stored by the LAN host. Loading affects both players.
-      A matching story cartridge must be active before saving.
+      Saves are stored separately for this cartridge on the LAN host. Loading
+      affects both players and cannot load progress from another cartridge.
     </p>
 
     <div class="save-form">

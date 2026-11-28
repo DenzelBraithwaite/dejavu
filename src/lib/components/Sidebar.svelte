@@ -454,6 +454,10 @@
       flex: 0 0 56px;
       order: -1;
 
+      > span:last-child {
+        display: none;
+      }
+
       img,
       .account-placeholder {
         width: 42px;

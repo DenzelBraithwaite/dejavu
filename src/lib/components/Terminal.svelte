@@ -26,6 +26,7 @@
   import type { StoryNode } from '../stores/library';
   import location from '../stores/location';
   import { sessionState, type PlayerId } from '../stores/session';
+  import { storyPreferences } from '../stores/storyPreferences';
   import { storyMinigameView } from '../stores/minigameSessions';
   import { interpolateSceneText } from '../story/sceneTypes.js';
   import { createRichTextSegments, richTextSegmentStyle } from '../story/richText';
@@ -81,6 +82,8 @@
   let partnerConnectionId: PlayerId = 'p2';
   let multiplayerAudioReady = false;
   let developerModeOpen = false;
+  let resetConfirmationOpen = false;
+  let pendingConfirmationButton: HTMLButtonElement | null = null;
 
   $: connectionPlayerId = $sessionState.playerId;
   $: playerId = $libraryState.activeStoryMode === 'multiplayer'
@@ -113,8 +116,16 @@
   $: scenePortraitPosition = sceneCharacter?.imagePositions?.[scene?.expression ?? 'normal']
     ?? scene?.portraitPosition
     ?? { x: 50, y: 50 };
-  $: companionNodes = sceneId
-    ? $campaignState?.story?.nodes.filter((candidate) => candidate.attachedTo === sceneId) ?? []
+  $: companionNodes = sceneId && playerId
+    ? $campaignState?.story?.nodes.filter((candidate) => (
+        candidate.attachedTo === sceneId
+        && (
+          candidate.audience === 'both'
+          || candidate.audience === playerId
+          || ($campaignState?.sessionMode === 'singleplayer'
+            && candidate.audience === 'p1')
+        )
+      )) ?? []
     : [];
   // Presentation companions remain client-only because they never alter story state.
   $: shakeEffect = companionNodes.find(
@@ -352,6 +363,7 @@
   }
 
   $: if (sceneId && diceSceneKey !== lastDiceSceneKey) {
+    clearPendingConfirmation();
     lastDiceSceneKey = diceSceneKey;
     typingComplete = false;
     inputValue = '';
@@ -361,6 +373,10 @@
         && scene.spectatorRoll
         && $campaignState?.sessionMode === 'multiplayer'
     );
+  }
+
+  $: if (!$storyPreferences.confirmDialogueMode && pendingConfirmationButton) {
+    clearPendingConfirmation();
   }
 
   $: if (scene?.type === 'clear-terminal'
@@ -421,6 +437,7 @@
       cue.audioLayer ?? '',
       cue.audioVolume ?? '',
       cue.audioLoop ?? '',
+      cue.audioBoomerang ?? '',
       cue.fadeInSeconds ?? '',
       cue.fadeOutSeconds ?? '',
       cue.audioRangeMode ?? '',
@@ -670,6 +687,64 @@
     });
   }
 
+  function requestStoryReset(): void {
+    if ($campaignState?.sessionMode === 'multiplayer') {
+      resetConfirmationOpen = true;
+      return;
+    }
+
+    resetStory();
+  }
+
+  function confirmStoryReset(): void {
+    resetConfirmationOpen = false;
+    resetStory();
+  }
+
+  function handleDialogueConfirmation(event: MouseEvent): void {
+    if (!$storyPreferences.confirmDialogueMode) {
+      return;
+    }
+
+    const target = event.target as HTMLElement;
+    const button = target.closest('button');
+
+    if (!button || button.disabled) {
+      return;
+    }
+
+    if (pendingConfirmationButton === button) {
+      clearPendingConfirmation();
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    clearPendingConfirmation();
+    pendingConfirmationButton = button;
+    pendingConfirmationButton.classList.add('confirmation-pending');
+  }
+
+  function confirmStoryActions(node: HTMLElement): { destroy: () => void } {
+    const handleClick = (event: MouseEvent): void => {
+      handleDialogueConfirmation(event);
+    };
+
+    node.addEventListener('click', handleClick, true);
+
+    return {
+      destroy(): void {
+        node.removeEventListener('click', handleClick, true);
+      }
+    };
+  }
+
+  function clearPendingConfirmation(): void {
+    pendingConfirmationButton?.classList.remove('confirmation-pending');
+    pendingConfirmationButton = null;
+  }
+
   function primeInitialSceneAudio(): void {
     const story = $campaignState?.story;
 
@@ -812,7 +887,7 @@
         on:click={openDeveloperMode}
       >DEV MODE</button>
       <button type="button" disabled={!$libraryState.activeStoryId || !editableNodeId} on:click={editCurrentNode}>EDIT NODE</button>
-      <button type="button" disabled={!$libraryState.activeStoryId} on:click={resetStory}>RESET STORY</button>
+      <button type="button" disabled={!$libraryState.activeStoryId} on:click={requestStoryReset}>RESET STORY</button>
     </div>
   </header>
 
@@ -1062,7 +1137,7 @@
   </div>
 
   {#if $campaignState && scene}
-    <div class="terminal-controls">
+    <div class="terminal-controls" use:confirmStoryActions>
       {#if ['dialogue', 'image', 'effect', 'ambience'].includes(scene.type)}
         {#if !scene.timed}
           <button
@@ -1256,18 +1331,48 @@
   {/if}
 
   {#if diceTerminalOpen && scene?.type === 'dice-check' && dicePlayer}
-    <DiceTerminal
-      die={scene.die ?? 20}
-      stat={scene.stat ?? 'unknown'}
-      base={Number(dicePlayer.stats[scene.stat ?? ''] ?? 0)}
-      luck={Number(dicePlayer.stats.luck ?? 0)}
-      threshold={scene.threshold ?? 0}
-      result={pendingDice}
-      spectator={diceSpectator}
-      rollerName={dicePlayer.name}
-      on:roll={rollDice}
-      on:close={closeDiceTerminal}
-    />
+    <div use:confirmStoryActions>
+      <DiceTerminal
+        die={scene.die ?? 20}
+        stat={scene.stat ?? 'unknown'}
+        base={Number(dicePlayer.stats[scene.stat ?? ''] ?? 0)}
+        luck={Number(dicePlayer.stats.luck ?? 0)}
+        threshold={scene.threshold ?? 0}
+        result={pendingDice}
+        spectator={diceSpectator}
+        rollerName={dicePlayer.name}
+        on:roll={rollDice}
+        on:close={closeDiceTerminal}
+      />
+    </div>
+  {/if}
+
+  {#if resetConfirmationOpen}
+    <div
+      class="reset-confirmation-backdrop"
+      role="presentation"
+      on:click|self={() => resetConfirmationOpen = false}
+    >
+      <section
+        class="reset-confirmation"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="reset-confirmation-title"
+      >
+        <p>MULTIPLAYER RESET</p>
+        <h2 id="reset-confirmation-title">Reset this cartridge for both players?</h2>
+        <span>
+          Both players will return to their opening nodes. Unsaved session
+          progress, inputs, decisions, items, and relationship changes will be lost.
+        </span>
+        <div>
+          <button type="button" on:click={() => resetConfirmationOpen = false}>Cancel</button>
+          <button class="reset-confirmation-action" type="button" on:click={confirmStoryReset}>
+            Reset both players
+          </button>
+        </div>
+      </section>
+    </div>
   {/if}
 </section>
 {/if}
@@ -1739,6 +1844,78 @@
       outline-offset: 2px;
     }
 
+  }
+
+  :global(.confirmation-pending)::before {
+    content: "Confirm | ";
+    color: #ffe27a;
+    font-weight: 900;
+  }
+
+  :global(.confirmation-pending) {
+    border-color: #ffe27a !important;
+    box-shadow: 0 0 14px #ffe27a44 !important;
+  }
+
+  .reset-confirmation-backdrop {
+    position: fixed;
+    z-index: 170;
+    inset: 0;
+    padding: 20px;
+    background: #02050bd9;
+
+    display: grid;
+    place-items: center;
+  }
+
+  .reset-confirmation {
+    width: min(520px, 100%);
+    padding: 24px;
+    color: #e8edf6;
+    background: #0a111d;
+    border: 1px solid #ef5b67;
+    box-shadow: 0 0 34px #ef5b6744;
+
+    display: grid;
+    gap: 14px;
+
+    p,
+    h2,
+    span {
+      margin: 0;
+    }
+
+    p {
+      color: #ef8b94;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+    }
+
+    span {
+      color: #aebdcd;
+      line-height: 1.55;
+    }
+
+    > div {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    button {
+      min-height: 44px;
+      color: #e8edf6;
+      background: #111c2b;
+      border: 1px solid #52657a;
+      font: inherit;
+    }
+
+    .reset-confirmation-action {
+      color: #fff3f4;
+      background: #45151c;
+      border-color: #ef5b67;
+    }
   }
 
   .input-label {

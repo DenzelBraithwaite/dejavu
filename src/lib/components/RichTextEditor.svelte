@@ -287,6 +287,30 @@
 </script>
 
 <div class="rich-text-editor">
+  <label class="message-label" for={id}>Terminal message</label>
+  <textarea
+    {id}
+    {rows}
+    {maxlength}
+    {placeholder}
+    bind:this={textareaElement}
+    value={value}
+    style:min-height={`${baseHeight}px`}
+    on:input={handleInput}
+    on:select={rememberSelection}
+    on:keyup={rememberSelection}
+    on:mouseup={rememberSelection}
+  ></textarea>
+
+  <div class="formatting-heading">
+    <strong>Format selected text</strong>
+    <span class:selection-ready={hasSelection()}>
+      {hasSelection()
+        ? `${selectionEnd - selectionStart} characters selected — choose a format below.`
+        : 'Highlight words in the message above to unlock these controls.'}
+    </span>
+  </div>
+
   <div class="formatting-toolbar" aria-label="Selected text formatting controls">
     <fieldset>
       <legend>Weight</legend>
@@ -340,23 +364,9 @@
   </div>
 
   <p class="formatting-help">
-    Select part of the message, then apply formatting. Formatting can overlap.
+    Color, highlight, weight, and italic formatting only affect the selected
+    characters. Formats can overlap and are shown when the story runs.
   </p>
-
-  <textarea
-    {id}
-    {rows}
-    {maxlength}
-    {placeholder}
-    bind:this={textareaElement}
-    value={value}
-    style:min-height={`${baseHeight}px`}
-    style:max-height={`${baseHeight * 2}px`}
-    on:input={handleInput}
-    on:select={rememberSelection}
-    on:keyup={rememberSelection}
-    on:mouseup={rememberSelection}
-  ></textarea>
 
   <button
     class="clear-formatting-button"
@@ -381,6 +391,33 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+
+  .message-label,
+  .formatting-heading strong {
+    color: #7dd3fc;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .formatting-heading {
+    padding-top: 12px;
+    border-top: 1px solid #294668;
+
+    display: grid;
+    gap: 5px;
+
+    span {
+      color: #d9a95a;
+      font-size: 0.7rem;
+      line-height: 1.45;
+
+      &.selection-ready {
+        color: #55f09a;
+      }
+    }
   }
 
   fieldset {
@@ -458,6 +495,7 @@
     width: 100%;
     box-sizing: border-box;
     resize: vertical;
+    max-height: min(70vh, 720px);
     line-height: 1.55;
   }
 
