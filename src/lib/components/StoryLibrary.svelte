@@ -191,9 +191,13 @@
   let imageLibraryOpen = false;
   let imageLibraryTarget: 'portrait' | 'image' | 'item' = 'image';
   let storyImages: string[] = [];
+  let imageLibrarySearch = '';
+  let filteredStoryImages: string[] = [];
   let audioLibraryOpen = false;
   let audioLibraryTarget: 'music' | 'sound' = 'music';
   let audioAssets: AudioAsset[] = [];
+  let audioLibrarySearch = '';
+  let filteredAudioAssets: AudioAsset[] = [];
   let pendingAssetDeletion: {
     path: string;
     references: Array<{ id: string; title: string }>;
@@ -254,6 +258,7 @@
   let versionHistoryLoading = false;
   let versionRestoreInFlight = false;
   let chapterIssueCounts: Record<string, number> = {};
+  let editorOpenRequestId = 0;
 
   function openTutorial(): void {
     tutorialOpen = true;
@@ -843,6 +848,12 @@
       .map((node) => String(node.effects?.[0]?.key ?? '').trim())
       .filter(Boolean) ?? []
   )].sort((left, right) => left.localeCompare(right));
+  $: filteredStoryImages = storyImages.filter((imagePath) => (
+    assetMatchesSearch(imagePath, imageLibrarySearch)
+  ));
+  $: filteredAudioAssets = audioAssets.filter((asset) => (
+    assetMatchesSearch(`${asset.name} ${asset.path}`, audioLibrarySearch)
+  ));
   $: chapterIssueCounts = editingStory
     ? buildChapterIssueCounts(editingStory)
     : {};
@@ -901,6 +912,9 @@
     const handoff = $editorHandoff;
     editorHandoff.set(null);
     openEditor(handoff.storyId, handoff.nodeId, handoff.map);
+  }
+  $: if (editingStory && !editingStory.playModes[activeStoryMap]) {
+    selectStoryMap(enabledStoryMap(editingStory, activeStoryMap));
   }
   $: {
     const toastKey = `${statusMessage}|${errorMessage}|${validationIssues.length}`;
@@ -1090,7 +1104,7 @@
       if (result.ok) {
         statusMessage = storyId
           ? 'Cartridge inserted and ready to play.'
-          : 'Cartridge and multiplayer seat deselected.';
+          : 'Cartridge ejected and multiplayer seat released.';
         seatPickerStoryId = '';
         partnerSeatPickerOpen = false;
       } else {
@@ -1254,12 +1268,19 @@
     preferredNodeId = '',
     preferredMap?: StoryPlayMode
   ): void {
+    const requestId = editorOpenRequestId + 1;
+
+    editorOpenRequestId = requestId;
     clearMessages();
     socket.emit('library:get-story', storyId, (result: {
       ok: boolean;
       story?: StoryDocument;
       error?: string;
     }) => {
+      if (requestId !== editorOpenRequestId) {
+        return;
+      }
+
       if (!result.ok || !result.story) {
         errorMessage = result.error ?? 'Could not load the story editor.';
         return;
@@ -1269,11 +1290,10 @@
       storyVersions = [];
       inspectorExpanded = false;
       editorLockStoryId = result.story.id;
-      activeStoryMap = preferredMap && editingStory.playModes[preferredMap]
-        ? preferredMap
-        : editingStory.playModes.multiplayer === false
-          ? 'singleplayer'
-          : 'multiplayer';
+      activeStoryMap = enabledStoryMap(
+        editingStory,
+        preferredMap ?? 'multiplayer'
+      );
       const fallbackNodeId = activeStoryMap === 'singleplayer'
         ? editingStory.singleplayerInitialSceneId
         : editingStory.initialSceneIds.p1;
@@ -2202,6 +2222,13 @@
       const nodeTitle = displayNodeName(node);
       const map = nodeMap(node);
 
+      // Dormant nodes may remain available if an author later re-enables a
+      // play mode. They must not create warnings or redirect the editor while
+      // that map is disabled for the cartridge.
+      if (!story.playModes[map]) {
+        continue;
+      }
+
       if (!node.id || seenNodeIds.has(node.id)) {
         issues.push({
           id: `node:${node.id || 'missing'}:duplicate-id`,
@@ -2543,7 +2570,15 @@
       return;
     }
 
-    activeStoryMap = issue.map ?? nodeMap(node);
+    const requestedMap = issue.map ?? nodeMap(node);
+
+    if (!editingStory.playModes[requestedMap]) {
+      selectStoryMap(enabledStoryMap(editingStory, requestedMap));
+      clearMessages();
+      return;
+    }
+
+    activeStoryMap = requestedMap;
     selectedNodeId = node.id;
     activeLane = (node.audience ?? 'both') as LaneId;
     inspectorExpanded = false;
@@ -3308,8 +3343,21 @@
     return node.map === 'singleplayer' ? 'singleplayer' : 'multiplayer';
   }
 
+  function enabledStoryMap(
+    story: StoryDocument,
+    requestedMap: StoryPlayMode
+  ): StoryPlayMode {
+    if (story.playModes[requestedMap]) {
+      return requestedMap;
+    }
+
+    return story.playModes.multiplayer
+      ? 'multiplayer'
+      : 'singleplayer';
+  }
+
   function selectStoryMap(map: StoryPlayMode): void {
-    if (!editingStory) {
+    if (!editingStory || !editingStory.playModes[map]) {
       return;
     }
 
@@ -4234,6 +4282,7 @@
 
   async function openImageLibrary(target: 'portrait' | 'image' | 'item'): Promise<void> {
     imageLibraryTarget = target;
+    imageLibrarySearch = '';
     clearMessages();
 
     try {
@@ -4253,6 +4302,11 @@
     }
   }
 
+  function closeImageLibrary(): void {
+    imageLibraryOpen = false;
+    imageLibrarySearch = '';
+  }
+
   function selectStoryImage(path: string): void {
     if (!selectedNode) {
       return;
@@ -4268,7 +4322,7 @@
       selectedNode.src = path;
     }
 
-    imageLibraryOpen = false;
+    closeImageLibrary();
     refreshStory();
   }
 
@@ -4285,6 +4339,7 @@
 
   async function openAudioLibrary(target: 'music' | 'sound'): Promise<void> {
     audioLibraryTarget = target;
+    audioLibrarySearch = '';
     clearMessages();
 
     try {
@@ -4302,6 +4357,29 @@
         ? error.message
         : 'The audio library could not be loaded.';
     }
+  }
+
+  function closeAudioLibrary(): void {
+    audioLibraryOpen = false;
+    audioLibrarySearch = '';
+  }
+
+  function assetMatchesSearch(value: string, search: string): boolean {
+    const normalizedSearch = normalizeAssetSearch(search);
+
+    if (!normalizedSearch) {
+      return true;
+    }
+
+    return normalizeAssetSearch(value).includes(normalizedSearch);
+  }
+
+  function normalizeAssetSearch(value: string): string {
+    return value
+      .toLocaleLowerCase()
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function openSelectedAudioLibrary(): void {
@@ -4336,7 +4414,7 @@
       selectedNode.audioDurationSeconds = Math.round(preview.duration * 10) / 10;
     }
 
-    audioLibraryOpen = false;
+    closeAudioLibrary();
     refreshStory();
   }
 
@@ -5169,8 +5247,8 @@
                 </button>
               {/if}
               {#if localSelection === story.id}
-                <button class="deselect-cartridge" type="button" on:click={() => selectStory(null, 'singleplayer')}>
-                  Deselect
+                <button class="eject-cartridge" type="button" on:click={() => selectStory(null, 'singleplayer')}>
+                  Eject
                 </button>
               {/if}
             </div>
@@ -7671,17 +7749,31 @@
             <p class="eyebrow">STORY ASSETS</p>
             <h2 id="image-library-title">Image library</h2>
           </div>
-          <button type="button" aria-label="Close image library" on:click={() => imageLibraryOpen = false}>×</button>
+          <button type="button" aria-label="Close image library" on:click={closeImageLibrary}>×</button>
         </header>
+
+        <label class="asset-library-search">
+          <span>Search images</span>
+          <input
+            type="search"
+            bind:value={imageLibrarySearch}
+            placeholder="Search by filename or folder…"
+          >
+          <small>{filteredStoryImages.length} of {storyImages.length} images</small>
+        </label>
 
         {#if storyImages.length === 0}
           <p class="empty-inspector">
             No images are available yet. Upload one or place a supported image
             in public/uploads/stories.
           </p>
+        {:else if filteredStoryImages.length === 0}
+          <p class="empty-inspector">
+            No images match “{imageLibrarySearch}”. Try a character name, emotion, or filename.
+          </p>
         {:else}
           <div class="image-library-grid">
-            {#each storyImages as imagePath}
+            {#each filteredStoryImages as imagePath}
               <article>
                 <button class="asset-select" type="button" on:click={() => selectStoryImage(imagePath)}>
                   <img src={imagePath} alt="">
@@ -7712,12 +7804,22 @@
             <p class="eyebrow">STORY ASSETS</p>
             <h2 id="audio-library-title">{audioLibraryTarget === 'music' ? 'Music' : 'Sound effect'} library</h2>
           </div>
-          <button type="button" aria-label="Close audio library" on:click={() => audioLibraryOpen = false}>×</button>
+          <button type="button" aria-label="Close audio library" on:click={closeAudioLibrary}>×</button>
         </header>
 
         <p class="inspector-help">
           Preview files here, then select one. The player shows duration after the browser reads its metadata.
         </p>
+
+        <label class="asset-library-search">
+          <span>Search {audioLibraryTarget === 'music' ? 'music' : 'sound effects'}</span>
+          <input
+            type="search"
+            bind:value={audioLibrarySearch}
+            placeholder="Search by title or filename…"
+          >
+          <small>{filteredAudioAssets.length} of {audioAssets.length} files</small>
+        </label>
 
         {#if selectedNode?.type === 'audio'}
           <div class="audio-library-settings">
@@ -7749,9 +7851,13 @@
             No matching audio files are available. Add them to
             public/audio/{audioLibraryTarget === 'music' ? 'music' : 'sounds'}.
           </p>
+        {:else if filteredAudioAssets.length === 0}
+          <p class="empty-inspector">
+            No audio files match “{audioLibrarySearch}”. Try a title or filename.
+          </p>
         {:else}
           <div class="audio-library-list">
-            {#each audioAssets as asset}
+            {#each filteredAudioAssets as asset}
               <article>
                 <div>
                   <strong>{asset.name}</strong>

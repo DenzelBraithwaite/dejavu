@@ -12,6 +12,7 @@
   let tooltipVisible = false;
   let tooltipTop = 0;
   let tooltipLeft = 0;
+  let tooltipFrame: number | null = null;
 
   function showCollapsedTooltip(event: Event): void {
     if (!collapsed) {
@@ -19,14 +20,23 @@
     }
 
     const button = event.currentTarget as HTMLButtonElement;
-    const bounds = button.getBoundingClientRect();
 
-    tooltipTop = bounds.top + (bounds.height / 2);
-    tooltipLeft = bounds.right + 12;
-    tooltipVisible = true;
+    tooltipFrame = window.requestAnimationFrame(() => {
+      const bounds = button.getBoundingClientRect();
+
+      tooltipTop = bounds.top + (bounds.height / 2);
+      tooltipLeft = bounds.right + 12;
+      tooltipVisible = true;
+      tooltipFrame = null;
+    });
   }
 
   function hideCollapsedTooltip(): void {
+    if (tooltipFrame !== null) {
+      window.cancelAnimationFrame(tooltipFrame);
+      tooltipFrame = null;
+    }
+
     tooltipVisible = false;
   }
 </script>
@@ -151,15 +161,16 @@
     </div>
   {/if}
 
-  {#if collapsed && tooltipVisible}
-    <span
-      class="collapsed-tooltip"
-      style:top={`${tooltipTop}px`}
-      style:left={`${tooltipLeft}px`}
-      role="tooltip"
-    >{label}</span>
-  {/if}
 </button>
+
+{#if collapsed && tooltipVisible}
+  <span
+    class="collapsed-tooltip"
+    style:top={`${tooltipTop}px`}
+    style:left={`${tooltipLeft}px`}
+    role="tooltip"
+  >{label}</span>
+{/if}
 
 <style lang="scss">
   .item {
@@ -196,12 +207,6 @@
     &:active {
       transition-duration: 0.1s;
       border: 2px solid var(--yellow);
-    }
-
-    &.collapsed:hover,
-    &.collapsed:focus-visible {
-      margin: 0 0 8px;
-      transform: none;
     }
 
     .item-text-wrapper {

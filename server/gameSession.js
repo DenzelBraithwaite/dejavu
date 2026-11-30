@@ -330,6 +330,12 @@ export function handleCampaignAction(state, playerId, action) {
     return actionError('This scene belongs to the other player.');
   }
 
+  if (state.developerMode && action.type === 'cancel-timer') {
+    delete state.deadlines[playerId];
+    state.updatedAt = new Date().toISOString();
+    return actionSuccess();
+  }
+
   let result;
 
   switch (scene.type) {
@@ -340,6 +346,7 @@ export function handleCampaignAction(state, playerId, action) {
       result = handleAdvance(state, playerId, scene, action);
       break;
     case 'choice':
+    case 'timed-choice':
       result = handleChoice(state, playerId, scene, action);
       break;
     case 'input':
@@ -379,13 +386,50 @@ export function handleCampaignAction(state, playerId, action) {
   return result;
 }
 
+export function resolveDeveloperAutomaticScenes(state) {
+  const resolvedScenes = [];
+
+  if (!state.developerMode) {
+    return resolvedScenes;
+  }
+
+  for (const playerId of activePlayerIds(state)) {
+    let traversedScenes = 0;
+    let scene = getScene(state, state.currentScene[playerId]);
+
+    // Clear Terminal is intentionally invisible during normal play. The regular
+    // terminal client immediately acknowledges it, so the isolated tester must
+    // do the same instead of presenting a misleading manual Continue button.
+    while (scene?.type === 'clear-terminal') {
+      traversedScenes += 1;
+
+      if (traversedScenes > 50) {
+        throw new Error('Automatic developer scene chain exceeded 50 nodes. Check the story for a loop.');
+      }
+
+      resolvedScenes.push({
+        playerId,
+        sceneId: scene.id
+      });
+      handleClearTerminal(state, playerId, scene, {
+        type: 'continue-clear-terminal',
+        sceneId: scene.id
+      });
+      scene = getScene(state, state.currentScene[playerId]);
+    }
+  }
+
+  return resolvedScenes;
+}
+
 export function createDeveloperJumpPlan(state, targets = {}) {
   const plans = {};
   const requirements = [];
   const checkpointSets = {};
   const blockingIssues = [];
+  const participantIds = activePlayerIds(state);
 
-  for (const playerId of PLAYER_IDS) {
+  for (const playerId of participantIds) {
     const targetId = String(targets[playerId] ?? state.currentScene[playerId] ?? '');
     const path = findDeveloperPath(state.story, playerId, targetId);
 
@@ -419,26 +463,27 @@ export function createDeveloperJumpPlan(state, targets = {}) {
     }
   }
 
-  const checkpointIds = new Set([
-    ...checkpointSets.p1,
-    ...checkpointSets.p2
-  ]);
+  const checkpointIds = new Set(
+    participantIds.flatMap((playerId) => [...checkpointSets[playerId]])
+  );
 
   for (const checkpointId of checkpointIds) {
-    if (!checkpointSets.p1.has(checkpointId) || !checkpointSets.p2.has(checkpointId)) {
+    if (participantIds.some((playerId) => !checkpointSets[playerId].has(checkpointId))) {
       blockingIssues.push(
-        `Both players must be positioned after checkpoint ${checkpointId}, or both must remain before it.`
+        `All test players must be positioned after checkpoint ${checkpointId}, or all must remain before it.`
       );
     }
   }
 
-  const playerOneTarget = getScene(state, plans.p1.targetId);
-  const playerTwoTarget = getScene(state, plans.p2.targetId);
-  const playerOneShared = playerOneTarget?.audience === 'both';
-  const playerTwoShared = playerTwoTarget?.audience === 'both';
+  if (state.sessionMode === 'multiplayer') {
+    const playerOneTarget = getScene(state, plans.p1.targetId);
+    const playerTwoTarget = getScene(state, plans.p2.targetId);
+    const playerOneShared = playerOneTarget?.audience === 'both';
+    const playerTwoShared = playerTwoTarget?.audience === 'both';
 
-  if ((playerOneShared || playerTwoShared) && plans.p1.targetId !== plans.p2.targetId) {
-    blockingIssues.push('A Shared-lane destination must be selected for both players together.');
+    if ((playerOneShared || playerTwoShared) && plans.p1.targetId !== plans.p2.targetId) {
+      blockingIssues.push('A Shared-lane destination must be selected for both players together.');
+    }
   }
 
   return {
@@ -480,6 +525,7 @@ export function jumpDeveloperPlayers(state, targets, applyRequirements = false) 
     applyDeveloperRequirement(state, requirement);
   }
 
+  const participantIds = activePlayerIds(state);
   const playerOneTarget = String(targets.p1 ?? state.currentScene.p1);
   const playerTwoTarget = String(targets.p2 ?? state.currentScene.p2);
 
@@ -489,12 +535,16 @@ export function jumpDeveloperPlayers(state, targets, applyRequirements = false) 
   };
   state.pendingDice = {};
 
-  if (playerOneTarget === playerTwoTarget
+  if (state.sessionMode === 'multiplayer'
+    && playerOneTarget === playerTwoTarget
     && getScene(state, playerOneTarget)?.audience === 'both') {
     setSharedScene(state, playerOneTarget);
   } else {
-    setPlayerScene(state, 'p1', playerOneTarget);
-    setPlayerScene(state, 'p2', playerTwoTarget);
+    for (const playerId of participantIds) {
+      const targetId = playerId === 'p1' ? playerOneTarget : playerTwoTarget;
+
+      setPlayerScene(state, playerId, targetId);
+    }
   }
 
   state.updatedAt = new Date().toISOString();
@@ -565,9 +615,16 @@ function findDeveloperPath(story, playerId, targetId) {
   }
 
   const nodesById = new Map(story.nodes.map((node) => [node.id, node]));
-  const startId = story.multiplayerStartMode === 'shared'
-    ? story.initialSceneIds.p1
-    : story.initialSceneIds[playerId];
+  const singleplayer = story.playModes?.singleplayer
+    && story.singleplayerInitialSceneId
+    && story.nodes.some((node) => node.id === story.singleplayerInitialSceneId)
+    && story.nodes.some((node) => node.id === targetId && node.map === 'singleplayer');
+  const startId = singleplayer
+    ? story.singleplayerInitialSceneId
+    : story.multiplayerStartMode === 'shared'
+      ? story.initialSceneIds.p1
+      : story.initialSceneIds[playerId];
+  const targetMap = singleplayer ? 'singleplayer' : 'multiplayer';
   const pending = [{ nodeId: startId, path: [] }];
   const visited = new Set();
 
@@ -593,7 +650,7 @@ function findDeveloperPath(story, playerId, targetId) {
     for (const route of developerRoutes(node)) {
       const destination = nodesById.get(route.destinationId);
       const playerCanReachDestination = destination
-        && destination.map !== 'singleplayer'
+        && destination.map === targetMap
         && (!destination.audience
           || destination.audience === 'both'
           || destination.audience === playerId);
@@ -710,14 +767,17 @@ function developerRequirementForStep(state, playerId, step) {
   if (node.type === 'checkpoint') {
     const checkpointId = node.checkpointId ?? node.id;
     const arrivals = new Set(state.checkpoints[checkpointId] ?? []);
+    const participantIds = activePlayerIds(state);
 
     return {
       kind: 'checkpoint',
       playerId,
       sceneId: node.id,
       key: checkpointId,
-      missing: !PLAYER_IDS.every((participantId) => arrivals.has(participantId)),
-      description: `Both players must have cleared checkpoint ${checkpointId}.`
+      missing: !participantIds.every((participantId) => arrivals.has(participantId)),
+      description: participantIds.length === 1
+        ? `The player must have cleared checkpoint ${checkpointId}.`
+        : `Both players must have cleared checkpoint ${checkpointId}.`
     };
   }
 
@@ -735,7 +795,7 @@ function applyDeveloperRequirement(state, requirement) {
   }
 
   if (requirement.kind === 'checkpoint') {
-    state.checkpoints[requirement.key] = [...PLAYER_IDS];
+    state.checkpoints[requirement.key] = [...activePlayerIds(state)];
     return;
   }
 
@@ -902,7 +962,9 @@ function handleAdvance(state, playerId, scene, action) {
     return actionSuccess();
   }
 
-  if (['dialogue', 'image'].includes(scene.type) && scene.timed) {
+  if (['dialogue', 'image'].includes(scene.type)
+    && scene.timed
+    && !state.developerMode) {
     return actionError('This scene advances automatically when its timer ends.');
   }
 

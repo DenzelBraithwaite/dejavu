@@ -1,6 +1,11 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import type { RichTextFormat } from '../stores/library';
+  import {
+    createRichTextSegments,
+    richTextSegmentStyle,
+    type RichTextSegment
+  } from '../story/richText';
 
   export let id = '';
   export let value = '';
@@ -16,14 +21,36 @@
   let highlightColor = '#6d28d9';
   let selectionBold = false;
   let selectionItalic = false;
+  let hasSelectedText = false;
   let baseHeight = 110;
+  let formattedSegments: RichTextSegment[] = [];
+  let formatFeedback = '';
+  let formatFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
 
   $: baseHeight = Math.max(82, (rows * 24) + 24);
   $: if (!Array.isArray(formats)) {
     formats = [];
   }
-  $: selectionBold = selectionHasProperty('bold');
-  $: selectionItalic = selectionHasProperty('italic');
+  $: hasSelectedText = selectionEnd > selectionStart;
+  $: formattedSegments = createRichTextSegments(value, formats);
+  $: selectionBold = selectionHasProperty(
+    'bold',
+    selectionStart,
+    selectionEnd,
+    formats
+  );
+  $: selectionItalic = selectionHasProperty(
+    'italic',
+    selectionStart,
+    selectionEnd,
+    formats
+  );
+
+  onDestroy(() => {
+    if (formatFeedbackTimer) {
+      clearTimeout(formatFeedbackTimer);
+    }
+  });
 
   function rememberSelection(): void {
     selectionStart = textareaElement.selectionStart ?? 0;
@@ -42,34 +69,42 @@
 
   function applyTextColor(): void {
     applyFormat({ color: textColor });
+    showFormatFeedback(`Applied text color ${textColor}.`);
   }
 
   function applyHighlightColor(): void {
     applyFormat({ backgroundColor: highlightColor });
+    showFormatFeedback(`Applied highlight ${highlightColor}.`);
   }
 
   function setBold(enabled: boolean): void {
     if (enabled) {
       applyFormat({ bold: true });
+      showFormatFeedback('Applied bold text.');
     } else {
       clearFormatProperty('bold');
+      showFormatFeedback('Returned text to normal weight.');
     }
   }
 
   function setItalic(enabled: boolean): void {
     if (enabled) {
       applyFormat({ italic: true });
+      showFormatFeedback('Applied italic text.');
     } else {
       clearFormatProperty('italic');
+      showFormatFeedback('Returned text to normal style.');
     }
   }
 
   function clearTextColor(): void {
     clearFormatProperty('color');
+    showFormatFeedback('Restored the default text color.');
   }
 
   function clearHighlightColor(): void {
     clearFormatProperty('backgroundColor');
+    showFormatFeedback('Removed the highlight.');
   }
 
   function clearAllFormatting(): void {
@@ -78,7 +113,19 @@
     }
 
     formats = formats.flatMap((format) => preserveOutsideSelection(format));
+    showFormatFeedback('Cleared all formatting from the selection.');
     void restoreSelection();
+  }
+
+  function showFormatFeedback(message: string): void {
+    if (formatFeedbackTimer) {
+      clearTimeout(formatFeedbackTimer);
+    }
+
+    formatFeedback = message;
+    formatFeedbackTimer = setTimeout(() => {
+      formatFeedback = '';
+    }, 2600);
   }
 
   function applyFormat(changes: Partial<RichTextFormat>): void {
@@ -181,14 +228,19 @@
     return pieces;
   }
 
-  function selectionHasProperty(property: 'bold' | 'italic'): boolean {
-    if (!hasSelection()) {
+  function selectionHasProperty(
+    property: 'bold' | 'italic',
+    start: number,
+    end: number,
+    currentFormats: RichTextFormat[]
+  ): boolean {
+    if (end <= start) {
       return false;
     }
 
-    return formats.some((format) => (
-      format.start <= selectionStart
-      && format.end >= selectionEnd
+    return currentFormats.some((format) => (
+      format.start <= start
+      && format.end >= end
       && format[property] === true
     ));
   }
@@ -302,10 +354,34 @@
     on:mouseup={rememberSelection}
   ></textarea>
 
+  <section class="formatted-preview" aria-label="Formatted terminal message preview">
+    <span class="formatted-preview-label">Live formatted preview</span>
+    <div class="formatted-preview-message">
+      {#if formattedSegments.length > 0}
+        {#each formattedSegments as segment}
+          <span style={richTextSegmentStyle(segment)}>{segment.text}</span>
+        {/each}
+      {:else}
+        <span class="formatted-preview-placeholder">
+          Your styled terminal message will appear here.
+        </span>
+      {/if}
+    </div>
+  </section>
+
+  <div
+    class:visible={Boolean(formatFeedback)}
+    class="format-feedback"
+    role="status"
+    aria-live="polite"
+  >
+    {formatFeedback}
+  </div>
+
   <div class="formatting-heading">
     <strong>Format selected text</strong>
-    <span class:selection-ready={hasSelection()}>
-      {hasSelection()
+    <span class:selection-ready={hasSelectedText}>
+      {hasSelectedText
         ? `${selectionEnd - selectionStart} characters selected — choose a format below.`
         : 'Highlight words in the message above to unlock these controls.'}
     </span>
@@ -318,13 +394,13 @@
         <button
           class:active={!selectionBold}
           type="button"
-          disabled={!hasSelection()}
+          disabled={!hasSelectedText}
           on:click={() => setBold(false)}
         >Normal</button>
         <button
           class:active={selectionBold}
           type="button"
-          disabled={!hasSelection()}
+          disabled={!hasSelectedText}
           on:click={() => setBold(true)}
         ><strong>Bold</strong></button>
       </div>
@@ -336,13 +412,13 @@
         <button
           class:active={!selectionItalic}
           type="button"
-          disabled={!hasSelection()}
+          disabled={!hasSelectedText}
           on:click={() => setItalic(false)}
         >Normal</button>
         <button
           class:active={selectionItalic}
           type="button"
-          disabled={!hasSelection()}
+          disabled={!hasSelectedText}
           on:click={() => setItalic(true)}
         ><em>Italic</em></button>
       </div>
@@ -351,15 +427,15 @@
     <fieldset class="color-format-control">
       <legend>Text color</legend>
       <input type="color" bind:value={textColor} aria-label="Selected text color">
-      <button type="button" disabled={!hasSelection()} on:click={applyTextColor}>Apply color</button>
-      <button type="button" disabled={!hasSelection()} on:click={clearTextColor}>Default</button>
+      <button type="button" disabled={!hasSelectedText} on:click={applyTextColor}>Apply color</button>
+      <button type="button" disabled={!hasSelectedText} on:click={clearTextColor}>Default</button>
     </fieldset>
 
     <fieldset class="color-format-control">
       <legend>Highlight</legend>
       <input type="color" bind:value={highlightColor} aria-label="Selected text highlight color">
-      <button type="button" disabled={!hasSelection()} on:click={applyHighlightColor}>Apply highlight</button>
-      <button type="button" disabled={!hasSelection()} on:click={clearHighlightColor}>Remove</button>
+      <button type="button" disabled={!hasSelectedText} on:click={applyHighlightColor}>Apply highlight</button>
+      <button type="button" disabled={!hasSelectedText} on:click={clearHighlightColor}>Remove</button>
     </fieldset>
   </div>
 
@@ -371,7 +447,7 @@
   <button
     class="clear-formatting-button"
     type="button"
-    disabled={!hasSelection()}
+    disabled={!hasSelectedText}
     on:click={clearAllFormatting}
   >Clear formatting from selection</button>
 </div>
@@ -391,6 +467,71 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+
+  .formatted-preview {
+    min-width: 0;
+    padding: 12px;
+    background:
+      linear-gradient(90deg, rgb(34 211 238 / 8%), transparent 42%),
+      #050b14;
+    border: 1px solid #315b78;
+
+    display: grid;
+    gap: 8px;
+  }
+
+  .formatted-preview-label {
+    color: #67e8f9;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .formatted-preview-message {
+    min-height: 44px;
+    padding: 10px;
+    color: #e8edf6;
+    background: #08121f;
+    border-left: 3px solid #22d3ee;
+    font-size: 0.83rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .formatted-preview-placeholder {
+    color: #6f8298;
+    font-style: italic;
+  }
+
+  .format-feedback {
+    min-height: 0;
+    padding: 0 10px;
+    color: transparent;
+    background: transparent;
+    border: 1px solid transparent;
+    font-size: 0.69rem;
+    font-weight: 700;
+    line-height: 0;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity 140ms ease,
+      transform 140ms ease,
+      padding 140ms ease,
+      line-height 140ms ease;
+
+    &.visible {
+      padding: 8px 10px;
+      color: #a7f3d0;
+      background: rgb(16 185 129 / 10%);
+      border-color: #238c68;
+      line-height: 1.35;
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .message-label,

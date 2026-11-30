@@ -13,6 +13,7 @@ import {
   handleCampaignAction,
   initializeDeadlines,
   jumpDeveloperPlayers,
+  resolveDeveloperAutomaticScenes,
   resolveExpiredTimedChoices,
   resolveExpiredVoteResolutions,
   restoreCampaignState,
@@ -225,6 +226,7 @@ app.get('/api/story-assets/images', async (_request, response) => {
       '/media/story/nova-avona-benny.png',
       '/media/story/raid-evac-p1-nova-pov.png',
       '/media/story/raid-evac-p2-avona-pov.png',
+      '/media/story/raid_driver_buckle_up.png',
       '/media/story/raid_lab.png',
       '/media/story/raid_lab_kat.png',
       '/media/story/raid_guard_hallway.png',
@@ -896,27 +898,49 @@ io.on('connection', (socket) => {
 
   socket.on('campaign:dev-start', (request, acknowledge = () => {}) => {
     try {
-      const storyId = String(request?.storyId ?? activeStoryId ?? '');
+      const storyId = String(request?.storyId ?? '');
+      const requestedMode = request?.mode === 'singleplayer'
+        ? 'singleplayer'
+        : request?.mode === 'multiplayer'
+          ? 'multiplayer'
+          : storySelectionModes[playerId];
+      const selectedStoryId = storySelections[playerId];
+      const selectedMode = storySelectionModes[playerId];
+
+      if (!selectedStoryId || storyId !== selectedStoryId) {
+        throw new Error('Insert the cartridge you want to test before starting developer mode.');
+      }
+
+      if (!requestedMode || requestedMode !== selectedMode) {
+        throw new Error('Developer mode must use the currently inserted cartridge mode.');
+      }
+
       const story = storyRepository.getStory(storyId);
 
       if (!story) {
         throw new Error('Insert a story cartridge before starting developer mode.');
       }
 
-      if (!story.playModes?.multiplayer) {
-        throw new Error('The two-terminal tester requires a multiplayer map.');
+      if (!story.playModes?.[requestedMode]) {
+        throw new Error(`This cartridge does not include a ${requestedMode} map.`);
       }
 
       const state = createCampaignState(story, {
-        mode: 'multiplayer',
+        mode: requestedMode,
+        soloPlayerId: requestedMode === 'singleplayer' ? 'p1' : null,
         characters: getStoryCharacters(story),
         developerMode: true
       });
       const session = {
         state,
-        events: [createDeveloperEvent('session', 'Developer session started.', state)]
+        events: [createDeveloperEvent(
+          'session',
+          `${requestedMode === 'singleplayer' ? 'Single-player' : 'Multiplayer'} developer session started.`,
+          state
+        )]
       };
 
+      resolveDeveloperAutomaticScenes(state);
       developerSessions.set(socket.id, session);
       emitDeveloperSession(socket, session);
       acknowledge({ ok: true });
@@ -945,6 +969,7 @@ io.on('connection', (socket) => {
     );
 
     if (result.ok) {
+      resolveDeveloperAutomaticScenes(session.state);
       const nextSceneId = session.state.currentScene[developerPlayerId];
       session.events.push(createDeveloperEvent(
         'action',
@@ -998,9 +1023,12 @@ io.on('connection', (socket) => {
     );
 
     if (result.ok) {
+      resolveDeveloperAutomaticScenes(session.state);
       session.events.push(createDeveloperEvent(
         'jump',
-        `Jumped to P1: ${session.state.currentScene.p1} · P2: ${session.state.currentScene.p2}.`,
+        session.state.sessionMode === 'singleplayer'
+          ? `Jumped to P1: ${session.state.currentScene.p1}.`
+          : `Jumped to P1: ${session.state.currentScene.p1} · P2: ${session.state.currentScene.p2}.`,
         session.state,
         { targets: request?.targets, requirements: result.plan?.requirements }
       ));
@@ -1832,9 +1860,12 @@ function describeDeveloperAction(state, playerId, sceneId, action) {
   if (action.type === 'arrive-checkpoint') {
     const checkpointId = scene?.checkpointId ?? sceneId;
     const arrivals = state.checkpoints[checkpointId] ?? [];
+    const requiredPlayers = state.sessionMode === 'singleplayer' ? 1 : 2;
 
-    return arrivals.length >= 2
-      ? `${playerLabel} arrived at ${checkpointId}; both players are now synchronized.`
+    return arrivals.length >= requiredPlayers
+      ? requiredPlayers === 1
+        ? `${playerLabel} cleared ${checkpointId}.`
+        : `${playerLabel} arrived at ${checkpointId}; both players are now synchronized.`
       : `${playerLabel} arrived at ${checkpointId} and is waiting for the other player.`;
   }
 

@@ -203,7 +203,7 @@
         <span class="account-placeholder">{$activeCharacter.name.slice(0, 1).toUpperCase()}</span>
       {/if}
       {#if sidebarExpanded}
-        <span>
+        <span class="account-details">
           <small>ACCOUNT</small>
           <strong>{$activeCharacter.name}</strong>
           <em>View or change</em>
@@ -454,8 +454,8 @@
       flex: 0 0 56px;
       order: -1;
 
-      > span:last-child {
-        display: none;
+      .account-details {
+        display: none !important;
       }
 
       img,

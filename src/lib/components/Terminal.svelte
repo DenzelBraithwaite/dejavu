@@ -23,7 +23,7 @@
     type VoteResolution
   } from '../stores/campaign';
   import { editorHandoff, libraryState } from '../stores/library';
-  import type { StoryNode } from '../stores/library';
+  import type { StoryNode, StorySummary } from '../stores/library';
   import location from '../stores/location';
   import { sessionState, type PlayerId } from '../stores/session';
   import { storyPreferences } from '../stores/storyPreferences';
@@ -82,6 +82,13 @@
   let partnerConnectionId: PlayerId = 'p2';
   let multiplayerAudioReady = false;
   let developerModeOpen = false;
+  let developerStoryId: string | null = null;
+  let developerStoryMode: 'singleplayer' | 'multiplayer' | null = null;
+  let openDeveloperStoryId: string | null = null;
+  let openDeveloperStoryMode: 'singleplayer' | 'multiplayer' | null = null;
+  let localStoryId: string | null = null;
+  let localStoryMode: 'singleplayer' | 'multiplayer' | null = null;
+  let selectedDeveloperStory: StorySummary | undefined;
   let resetConfirmationOpen = false;
   let pendingConfirmationButton: HTMLButtonElement | null = null;
 
@@ -301,6 +308,25 @@
   $: localStoryId = connectionPlayerId
     ? $libraryState.selections[connectionPlayerId]
     : null;
+  $: localStoryMode = connectionPlayerId
+    ? $libraryState.selectionModes[connectionPlayerId]
+    : null;
+  $: selectedDeveloperStory = localStoryId
+    ? $libraryState.stories.find((storySummary) => storySummary.id === localStoryId)
+    : undefined;
+  $: developerStoryId = selectedDeveloperStory
+    && localStoryMode
+    && selectedDeveloperStory.playModes[localStoryMode]
+    ? selectedDeveloperStory.id
+    : null;
+  $: developerStoryMode = developerStoryId ? localStoryMode : null;
+  $: if (developerModeOpen
+    && (
+      developerStoryId !== openDeveloperStoryId
+      || developerStoryMode !== openDeveloperStoryMode
+    )) {
+    closeDeveloperModeAfterCartridgeChange();
+  }
   $: partnerStoryId = connectionPlayerId
     ? $libraryState.selections[connectionPlayerId === 'p1' ? 'p2' : 'p1']
     : null;
@@ -850,23 +876,41 @@
   }
 
   function openDeveloperMode(): void {
+    if (!developerStoryId || !developerStoryMode) {
+      return;
+    }
+
     pauseStoryAudio();
+    openDeveloperStoryId = developerStoryId;
+    openDeveloperStoryMode = developerStoryMode;
     developerModeOpen = true;
   }
 
   function closeDeveloperMode(): void {
     developerModeOpen = false;
+    openDeveloperStoryId = null;
+    openDeveloperStoryMode = null;
     resumeStoryAudio();
+  }
+
+  function closeDeveloperModeAfterCartridgeChange(): void {
+    socket.emit('campaign:dev-stop');
+    closeDeveloperMode();
   }
 </script>
 
 <div
   class="terminal-stage"
   class:hide={$location !== 'terminal'}
+  class:developer-mode-active={developerModeOpen}
   transition:fade={{ duration: 300 }}
 >
-{#if developerModeOpen && $campaignState?.story}
-  <DeveloperPlaytest storyId={$campaignState.story.id} on:close={closeDeveloperMode} />
+{#if developerModeOpen && openDeveloperStoryId && openDeveloperStoryMode}
+  <DeveloperPlaytest
+    storyId={openDeveloperStoryId}
+    mode={openDeveloperStoryMode}
+    on:close={closeDeveloperMode}
+  />
 {:else}
 <section
   class="terminal terminal-theme-{terminalTheme}"
@@ -883,7 +927,7 @@
       <button type="button" disabled={!$libraryState.activeStoryId} on:click={openLogs}>LOGS</button>
       <button
         type="button"
-        disabled={!$campaignState?.story?.playModes.multiplayer}
+        disabled={!developerStoryId || !developerStoryMode}
         on:click={openDeveloperMode}
       >DEV MODE</button>
       <button type="button" disabled={!$libraryState.activeStoryId || !editableNodeId} on:click={editCurrentNode}>EDIT NODE</button>
@@ -1390,6 +1434,14 @@
     display: flex;
     justify-content: center;
     align-items: center;
+  }
+
+  .terminal-stage.developer-mode-active {
+    display: block;
+    max-width: 1600px;
+    padding: clamp(10px, 2vw, 28px);
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   .terminal {
