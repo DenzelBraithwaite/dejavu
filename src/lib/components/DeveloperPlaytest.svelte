@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+  import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
   import {
     applySceneAudio,
     stopMusic,
@@ -9,10 +9,13 @@
   import { socket } from '../socket';
   import {
     developerSessionState,
-    type CampaignPlayer
+    type CampaignPlayer,
+    type TerminalOutputEntry
   } from '../stores/campaign';
-  import type { StoryNode } from '../stores/library';
+  import type { RichTextFormat, StoryNode } from '../stores/library';
   import type { PlayerId } from '../stores/session';
+  import { createRichTextSegments, richTextSegmentStyle } from '../story/richText';
+  import { interpolateSceneText } from '../story/sceneTypes.js';
 
   export let storyId = '';
   export let mode: 'singleplayer' | 'multiplayer' = 'multiplayer';
@@ -49,6 +52,7 @@
   };
 
   type DeveloperTerminalOptions = {
+    demoMode: boolean;
     presentation: boolean;
     audio: boolean;
     automaticTimers: boolean;
@@ -90,8 +94,17 @@
     p1: '',
     p2: ''
   };
+  let lastAutomaticCheckpointIds: Record<PlayerId, string> = {
+    p1: '',
+    p2: ''
+  };
   let lastDeveloperAudioKey = '';
   let developerAudioUsed = false;
+  let now = Date.now();
+  let clock: number;
+  let developerScreenElements: Partial<Record<PlayerId, HTMLDivElement>> = {};
+  let developerSceneKey = '';
+  let currentDeveloperSceneKey = '';
 
   $: campaign = $developerSessionState?.campaign ?? null;
   $: story = campaign?.story ?? null;
@@ -104,26 +117,78 @@
   $: playerPanels = campaign && story
     ? playerIds.map(createPlayerPanel)
     : [];
+  $: currentDeveloperSceneKey = playerPanels
+    .map((panel) => `${panel.playerId}:${panel.scene?.id ?? ''}:${campaign?.terminalOutput[panel.playerId].length ?? 0}`)
+    .join('|');
+  $: if (currentDeveloperSceneKey !== developerSceneKey) {
+    developerSceneKey = currentDeveloperSceneKey;
+    void scrollDeveloperScreensToBottom();
+  }
   $: syncAutomaticTimers(playerPanels, terminalOptions);
+  $: syncDemoCheckpoints(playerPanels, terminalOptions);
   $: syncDeveloperAudio(playerPanels, terminalOptions);
 
   onMount(() => {
     // A developer session belongs to the current socket and cartridge. Starting
     // afresh prevents a reconnect or cartridge change from reusing stale state.
     developerSessionState.set(null);
+    unlockAudioPlayback();
     socket.emit('campaign:dev-start', { storyId, mode }, handleResult);
+    clock = window.setInterval(() => {
+      now = Date.now();
+    }, 200);
   });
 
   onDestroy(() => {
+    window.clearInterval(clock);
     stopDeveloperAudio();
   });
 
   function createDefaultTerminalOptions(): DeveloperTerminalOptions {
     return {
-      presentation: false,
-      audio: false,
-      automaticTimers: false
+      demoMode: true,
+      presentation: true,
+      audio: true,
+      automaticTimers: true
     };
+  }
+
+  function registerDeveloperScreen(
+    node: HTMLDivElement,
+    playerId: PlayerId
+  ): { destroy: () => void } {
+    developerScreenElements = {
+      ...developerScreenElements,
+      [playerId]: node
+    };
+
+    return {
+      destroy(): void {
+        const remainingElements = {
+          ...developerScreenElements
+        };
+
+        delete remainingElements[playerId];
+        developerScreenElements = remainingElements;
+      }
+    };
+  }
+
+  async function scrollDeveloperScreensToBottom(): Promise<void> {
+    await tick();
+
+    for (const playerId of playerIds) {
+      const screen = developerScreenElements[playerId];
+
+      if (!screen || !terminalOptions[playerId].demoMode) {
+        continue;
+      }
+
+      screen.scrollTo({
+        top: screen.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
   }
 
   function sceneFor(playerId: PlayerId): StoryNode | null {
@@ -209,12 +274,6 @@
     return animations.join(', ');
   }
 
-  function demoModeEnabled(playerId: PlayerId): boolean {
-    const options = terminalOptions[playerId];
-
-    return options.presentation && options.audio && options.automaticTimers;
-  }
-
   function setDemoMode(playerId: PlayerId, enabled: boolean): void {
     if (enabled) {
       unlockAudioPlayback();
@@ -223,6 +282,7 @@
     terminalOptions = {
       ...terminalOptions,
       [playerId]: {
+        demoMode: enabled,
         presentation: enabled,
         audio: enabled,
         automaticTimers: enabled
@@ -247,6 +307,7 @@
       ...terminalOptions,
       [playerId]: {
         ...terminalOptions[playerId],
+        demoMode: false,
         [option]: enabled
       }
     };
@@ -279,6 +340,14 @@
     return images;
   }
 
+  function panelBackground(panel: DeveloperPlayerPanel): string {
+    const backgroundCompanion = [...panel.companions]
+      .reverse()
+      .find((node) => Boolean(node.background));
+
+    return backgroundCompanion?.background ?? panel.scene?.background ?? '';
+  }
+
   function speakerPortrait(panel: DeveloperPlayerPanel): string {
     const scene = panel.scene;
 
@@ -293,6 +362,81 @@
     return character?.images?.[scene.expression ?? 'normal']
       ?? scene.portrait
       ?? '';
+  }
+
+  function speakerName(panel: DeveloperPlayerPanel): string {
+    const scene = panel.scene;
+
+    if (!scene) {
+      return '';
+    }
+
+    const character = campaign?.characters.find(
+      (candidate) => candidate.id === scene.characterId
+    );
+
+    return character?.name ?? scene.speaker ?? '';
+  }
+
+  function playerTextValues(playerId: PlayerId): Record<string, string | number> {
+    if (!campaign) {
+      return {};
+    }
+
+    return {
+      PLAYER_1: campaign.players.p1.name,
+      PLAYER_2: campaign.players.p2.name,
+      PLAYER_NAME: campaign.players[playerId].name,
+      ...Object.fromEntries(
+        Object.entries(campaign.inputs[playerId] ?? {}).map(([key, value]) => [
+          `INPUT_${key}`,
+          value
+        ])
+      )
+    };
+  }
+
+  function formattedSegments(
+    text: string,
+    formats: RichTextFormat[] | undefined,
+    playerId: PlayerId
+  ) {
+    const interpolatedText = interpolateSceneText(text, playerTextValues(playerId));
+
+    return createRichTextSegments(interpolatedText, formats ?? []);
+  }
+
+  function visibleSceneText(scene: StoryNode): string {
+    return scene.text ?? scene.prompt ?? scene.alt ?? '';
+  }
+
+  function visibleSceneFormats(scene: StoryNode): RichTextFormat[] {
+    return scene.text ? scene.textFormats ?? [] : scene.promptFormats ?? [];
+  }
+
+  function remainingSeconds(playerId: PlayerId): number {
+    const deadline = campaign?.deadlines[playerId];
+
+    if (!deadline) {
+      return 0;
+    }
+
+    return Math.max(0, Math.ceil((deadline - now) / 1000));
+  }
+
+  function dialogueButtonText(scene: StoryNode): string {
+    return scene.continueLabel?.trim() || 'Continue';
+  }
+
+  function choiceButtonText(scene: StoryNode, label: string): string {
+    return scene.type === 'vote' ? `Vote: ${label}` : label;
+  }
+
+  function historyEntryText(
+    entry: TerminalOutputEntry,
+    playerId: PlayerId
+  ) {
+    return formattedSegments(entry.text, entry.textFormats, playerId);
   }
 
   function syncAutomaticTimers(
@@ -320,6 +464,33 @@
       };
       sendSceneAction(playerId, scene, {
         type: 'start-timer'
+      });
+    }
+  }
+
+  function syncDemoCheckpoints(
+    panels: DeveloperPlayerPanel[],
+    optionsByPlayer: Record<PlayerId, DeveloperTerminalOptions>
+  ): void {
+    for (const panel of panels) {
+      const scene = panel.scene;
+      const playerId = panel.playerId;
+
+      if (!optionsByPlayer[playerId].demoMode || scene?.type !== 'checkpoint') {
+        lastAutomaticCheckpointIds[playerId] = '';
+        continue;
+      }
+
+      if (lastAutomaticCheckpointIds[playerId] === scene.id) {
+        continue;
+      }
+
+      lastAutomaticCheckpointIds = {
+        ...lastAutomaticCheckpointIds,
+        [playerId]: scene.id
+      };
+      sendSceneAction(playerId, scene, {
+        type: 'arrive-checkpoint'
       });
     }
   }
@@ -526,16 +697,30 @@
     inputValues[playerId] = '';
   }
 
-  function rollDice(playerId: PlayerId, scene: StoryNode | null): void {
+  function rollDice(
+    playerId: PlayerId,
+    scene: StoryNode | null,
+    forceResult = true
+  ): void {
     if (!scene) {
       return;
     }
 
-    sendAction(playerId, {
+    const action: Record<string, unknown> = {
       type: 'roll-dice',
-      sceneId: scene.id,
-      forcedRoll: forcedRolls[playerId]
-    });
+      sceneId: scene.id
+    };
+
+    if (forceResult) {
+      action.forcedRoll = forcedRolls[playerId];
+    }
+
+    sendAction(playerId, action);
+  }
+
+  function resolveDeveloperMinigame(resultId: string): void {
+    errorMessage = '';
+    socket.emit('campaign:dev-minigame-result', { resultId }, handleResult);
   }
 
   function openJump(): void {
@@ -680,6 +865,7 @@
       {#each playerPanels as panel (panel.playerId)}
         <article
           class="developer-terminal developer-terminal--{panel.playerId}"
+          class:developer-terminal--demo={terminalOptions[panel.playerId].demoMode}
           class:developer-terminal--shake={terminalOptions[panel.playerId].presentation && Boolean(panel.shakeEffect)}
           class:developer-terminal--blink={terminalOptions[panel.playerId].presentation && Boolean(panel.blinkEffect)}
           class:developer-terminal--mirror={terminalOptions[panel.playerId].presentation && Boolean(panel.mirrorEffect)}
@@ -725,68 +911,125 @@
             <label class="demo-mode-toggle">
               <input
                 type="checkbox"
-                checked={demoModeEnabled(panel.playerId)}
-                on:change={(event) => setDemoMode(
+                checked={terminalOptions[panel.playerId].demoMode}
+                on:click={() => setDemoMode(
                   panel.playerId,
-                  event.currentTarget.checked
+                  !terminalOptions[panel.playerId].demoMode
                 )}
               >
               <span>Player demo mode</span>
             </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={terminalOptions[panel.playerId].presentation}
-                on:change={(event) => setTerminalOption(
-                  panel.playerId,
-                  'presentation',
-                  event.currentTarget.checked
-                )}
-              >
-              <span>Photos + effects</span>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={terminalOptions[panel.playerId].audio}
-                on:change={(event) => setTerminalOption(
-                  panel.playerId,
-                  'audio',
-                  event.currentTarget.checked
-                )}
-              >
-              <span>Audio</span>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={terminalOptions[panel.playerId].automaticTimers}
-                on:change={(event) => setTerminalOption(
-                  panel.playerId,
-                  'automaticTimers',
-                  event.currentTarget.checked
-                )}
-              >
-              <span>Auto-select + timers</span>
-            </label>
+            {#if terminalOptions[panel.playerId].demoMode}
+              <p class="demo-mode-description">
+                Full player view · story history, media, effects, audio, and timers are active.
+              </p>
+            {:else}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={terminalOptions[panel.playerId].presentation}
+                  on:change={(event) => setTerminalOption(
+                    panel.playerId,
+                    'presentation',
+                    event.currentTarget.checked
+                  )}
+                >
+                <span>Photos + effects</span>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={terminalOptions[panel.playerId].audio}
+                  on:change={(event) => setTerminalOption(
+                    panel.playerId,
+                    'audio',
+                    event.currentTarget.checked
+                  )}
+                >
+                <span>Audio</span>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={terminalOptions[panel.playerId].automaticTimers}
+                  on:change={(event) => setTerminalOption(
+                    panel.playerId,
+                    'automaticTimers',
+                    event.currentTarget.checked
+                  )}
+                >
+                <span>Auto-select + timers</span>
+              </label>
+            {/if}
           </div>
 
           {#if panel.scene}
-            <div class="developer-scene">
+            <div
+              class="developer-scene"
+              class:developer-scene--background={terminalOptions[panel.playerId].demoMode
+                && Boolean(panelBackground(panel))}
+              style:background-image={terminalOptions[panel.playerId].demoMode && panelBackground(panel)
+                ? `linear-gradient(#071523dd, #071523ee), url(${panelBackground(panel)})`
+                : undefined}
+              use:registerDeveloperScreen={panel.playerId}
+            >
               {#if terminalOptions[panel.playerId].presentation && panel.scanEffect}
                 <span class="developer-scan-line" aria-hidden="true"></span>
               {/if}
-              <div class="scene-badges">
-                <small>{panel.scene.type.toUpperCase()}</small>
-                {#if panel.scene.audience === 'both'}
-                  <small class="shared-badge">SHARED · MAY UPDATE BOTH TERMINALS</small>
-                {/if}
-                {#if panel.companions.length > 0}
-                  <small class="companion-badge">{panel.companions.length} COMPANION EFFECT{panel.companions.length === 1 ? '' : 'S'}</small>
-                {/if}
-              </div>
-              {#if panel.scene.speaker}
-                <h2>{panel.scene.speaker}</h2>
+
+              {#if terminalOptions[panel.playerId].demoMode}
+                <div class="developer-terminal-history" aria-label="Previous terminal output">
+                  {#each campaign.terminalOutput[panel.playerId] as entry}
+                    <article class:history-image={entry.kind === 'image'}>
+                      {#if entry.kind === 'image' && entry.src}
+                        <img
+                          class="developer-history-scene-image"
+                          src={entry.src}
+                          alt={entry.logText ?? entry.alt ?? ''}
+                          style:border-color={entry.imageBorderColor ?? undefined}
+                          style:object-position={`${entry.imagePositionX ?? 50}% ${entry.imagePositionY ?? 50}%`}
+                        >
+                      {/if}
+                      <div class:history-copy--portrait={Boolean(entry.portrait)}>
+                        {#if entry.portrait}
+                          <img
+                            class="developer-history-portrait"
+                            src={entry.portrait}
+                            alt={entry.portraitAlt ?? ''}
+                            style:object-position={`${entry.portraitPosition?.x ?? 50}% ${entry.portraitPosition?.y ?? 50}%`}
+                          >
+                        {/if}
+                        <div>
+                          {#if entry.speaker}
+                            <strong>{interpolateSceneText(entry.speaker, playerTextValues(panel.playerId))}</strong>
+                          {/if}
+                          {#if entry.text}
+                            <p>
+                              {#each historyEntryText(entry, panel.playerId) as segment}
+                                <span style={richTextSegmentStyle(segment)}>{segment.text}</span>
+                              {/each}
+                            </p>
+                          {/if}
+                          <small>{entry.sceneId}</small>
+                        </div>
+                      </div>
+                    </article>
+                  {/each}
+                </div>
+              {:else}
+                <div class="scene-badges">
+                  <small>{panel.scene.type.toUpperCase()}</small>
+                  {#if panel.scene.audience === 'both'}
+                    <small class="shared-badge">SHARED · MAY UPDATE BOTH TERMINALS</small>
+                  {/if}
+                  {#if panel.companions.length > 0}
+                    <small class="companion-badge">{panel.companions.length} COMPANION EFFECT{panel.companions.length === 1 ? '' : 'S'}</small>
+                  {/if}
+                </div>
+              {/if}
+
+              {#if speakerName(panel)}
+                <h2>{interpolateSceneText(speakerName(panel), playerTextValues(panel.playerId))}</h2>
               {/if}
               {#if terminalOptions[panel.playerId].presentation}
                 {#if speakerPortrait(panel)}
@@ -801,22 +1044,53 @@
                     class="developer-scene-image"
                     src={image.src}
                     alt={image.alt ?? image.logText ?? 'Story image'}
+                    style:border-color={image.imageBorderColor ?? undefined}
+                    style:object-position={`${image.imagePositionX ?? 50}% ${image.imagePositionY ?? 50}%`}
                   >
                 {/each}
               {/if}
-              <p>{panel.scene.text ?? panel.scene.prompt ?? panel.scene.alt ?? 'This node has no visible text.'}</p>
+              <p class="developer-current-scene-text">
+                {#if visibleSceneText(panel.scene)}
+                  {#each formattedSegments(
+                    visibleSceneText(panel.scene),
+                    visibleSceneFormats(panel.scene),
+                    panel.playerId
+                  ) as segment}
+                    <span style={richTextSegmentStyle(segment)}>{segment.text}</span>
+                  {/each}
+                {:else}
+                  This node has no visible text.
+                {/if}
+              </p>
             </div>
 
             <div class="developer-node-controls" aria-label={`${playerLabel(panel.playerId)} controls`}>
-              <p>{playerLabel(panel.playerId)} controls</p>
+              {#if !terminalOptions[panel.playerId].demoMode}
+                <p>{playerLabel(panel.playerId)} diagnostic controls</p>
+              {/if}
               {#if ['dialogue', 'image', 'ambience', 'effect'].includes(panel.scene.type)}
-                <button
-                  type="button"
-                  disabled={actionPending[panel.playerId]
-                    || (panel.scene.timed && terminalOptions[panel.playerId].automaticTimers)}
-                  on:click={() => sendSceneAction(panel.playerId, panel.scene, { type: 'advance' })}
-                >Advance {playerLabel(panel.playerId)}</button>
+                {#if panel.scene.timed && terminalOptions[panel.playerId].demoMode}
+                  {#if panel.scene.showCountdown !== false}
+                    <p class="developer-timer">
+                      CONTINUING IN {remainingSeconds(panel.playerId)}s
+                    </p>
+                  {/if}
+                {:else}
+                  <button
+                    type="button"
+                    disabled={actionPending[panel.playerId]}
+                    on:click={() => sendSceneAction(panel.playerId, panel.scene, { type: 'advance' })}
+                  >{dialogueButtonText(panel.scene)}</button>
+                {/if}
               {:else if ['choice', 'timed-choice', 'vote'].includes(panel.scene.type)}
+                {#if terminalOptions[panel.playerId].demoMode
+                  && (panel.scene.timed || panel.scene.type === 'timed-choice')
+                  && panel.scene.showCountdown !== false
+                  && remainingSeconds(panel.playerId) > 0}
+                  <p class="developer-timer">
+                    AUTO-SELECT IN {remainingSeconds(panel.playerId)}s
+                  </p>
+                {/if}
                 {#each panel.scene.choices ?? [] as choice}
                   <button
                     type="button"
@@ -824,7 +1098,7 @@
                       || !choiceIsAvailable(panel.playerId, choice)}
                     on:click={() => chooseSceneOption(panel.playerId, panel.scene, choice.id)}
                   >
-                    {playerLabel(panel.playerId)} · {choice.label}
+                    {choiceButtonText(panel.scene, choice.label)}
                     {choiceIsAvailable(panel.playerId, choice) ? '' : ' · LOCKED'}
                   </button>
                 {/each}
@@ -839,29 +1113,35 @@
                     type="button"
                     disabled={actionPending[panel.playerId] || !inputValues[panel.playerId].trim()}
                     on:click={() => submitInput(panel.playerId, panel.scene)}
-                  >Submit as {panel.player?.name}</button>
+                  >{panel.scene.type === 'conversation' ? 'Send' : 'Submit'}</button>
                 {:else}
                   <button type="button" disabled>
                     Waiting for the other test player to speak
                   </button>
                 {/if}
               {:else if panel.scene.type === 'checkpoint'}
-                <button
-                  type="button"
-                  disabled={actionPending[panel.playerId]}
-                  on:click={() => sendSceneAction(panel.playerId, panel.scene, { type: 'arrive-checkpoint' })}
-                >Arrive at checkpoint</button>
+                {#if terminalOptions[panel.playerId].demoMode}
+                  <button type="button" disabled>Waiting for partner</button>
+                {:else}
+                  <button
+                    type="button"
+                    disabled={actionPending[panel.playerId]}
+                    on:click={() => sendSceneAction(panel.playerId, panel.scene, { type: 'arrive-checkpoint' })}
+                  >Mark checkpoint arrival</button>
+                {/if}
               {:else if panel.scene.type === 'dice-check'}
-                <label>
-                  <span>Forced d{panel.scene.die ?? 20} result</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max={panel.scene.die ?? 20}
-                    disabled={isDiceSpectator(panel)}
-                    bind:value={forcedRolls[diceControllerId(panel)]}
-                  >
-                </label>
+                {#if !terminalOptions[panel.playerId].demoMode}
+                  <label>
+                    <span>Forced d{panel.scene.die ?? 20} result</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max={panel.scene.die ?? 20}
+                      disabled={isDiceSpectator(panel)}
+                      bind:value={forcedRolls[diceControllerId(panel)]}
+                    >
+                  </label>
+                {/if}
                 {#if diceResult(panel)}
                   <p class="dice-result">
                     Roll {diceResult(panel)?.roll} · total {diceResult(panel)?.total}
@@ -882,9 +1162,54 @@
                     Waiting for {playerLabel(diceControllerId(panel))} to roll
                   </button>
                 {:else}
-                  <button type="button" disabled={actionPending[panel.playerId]} on:click={() => rollDice(panel.playerId, panel.scene)}>
-                    Roll controlled die for {playerLabel(panel.playerId)}
+                  <button
+                    type="button"
+                    disabled={actionPending[panel.playerId]}
+                    on:click={() => rollDice(
+                      panel.playerId,
+                      panel.scene,
+                      !terminalOptions[panel.playerId].demoMode
+                    )}
+                  >
+                    {terminalOptions[panel.playerId].demoMode
+                      ? `Prepare D${panel.scene.die ?? 20} roll`
+                      : `Roll controlled die for ${playerLabel(panel.playerId)}`}
                   </button>
+                {/if}
+              {:else if panel.scene.type === 'minigame'}
+                {#if campaign.activeMinigame?.sceneId === panel.scene.id}
+                  <div class="developer-minigame-results">
+                    <strong>{panel.scene.minigameId} is active</strong>
+                    <span>
+                      Choose the result needed for this branch test. Full minigame gameplay remains available through the cartridge runtime.
+                    </span>
+                    {#each Object.keys(panel.scene.resultNext ?? {}) as resultId}
+                      <button
+                        type="button"
+                        on:click={() => resolveDeveloperMinigame(resultId)}
+                      >Resolve as {resultId}</button>
+                    {/each}
+                    {#if !Object.keys(panel.scene.resultNext ?? {}).includes('cancelled')}
+                      <button
+                        type="button"
+                        on:click={() => resolveDeveloperMinigame('cancelled')}
+                      >Exit early</button>
+                    {/if}
+                  </div>
+                {:else if campaign.minigames[panel.scene.id]?.readyPlayers.includes(panel.playerId)}
+                  <button type="button" disabled>
+                    Waiting for partner to launch {panel.scene.minigameId}
+                  </button>
+                {:else}
+                  <button
+                    type="button"
+                    disabled={actionPending[panel.playerId]}
+                    on:click={() => sendSceneAction(
+                      panel.playerId,
+                      panel.scene,
+                      { type: 'launch-minigame' }
+                    )}
+                  >Launch {panel.scene.minigameId}</button>
                 {/if}
               {:else if panel.scene.type === 'clear-terminal'}
                 <p class="unsupported-control">Clearing this terminal and continuing automatically…</p>
@@ -1230,6 +1555,24 @@
         inset 0 0 2rem color-mix(in srgb, var(--developer-effect-color) 35%, transparent);
     }
 
+    &.developer-terminal--demo {
+      grid-template-rows: auto auto minmax(32rem, 68vh) auto;
+
+      .developer-scene {
+        min-height: 32rem;
+        max-height: 68vh;
+        padding: 1.2rem;
+      }
+
+      .developer-node-controls {
+        min-height: 4.5rem;
+
+        button {
+          text-align: center;
+        }
+      }
+    }
+
     > header {
       background: #0b2237;
       border-bottom: 1px solid var(--developer-accent);
@@ -1292,6 +1635,14 @@
       border-color: #8062dd;
       font-weight: 900;
     }
+
+    .demo-mode-description {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: #95abc2;
+      font-size: 0.68rem;
+      line-height: 1.45;
+    }
   }
 
   .developer-scene,
@@ -1319,6 +1670,94 @@
     p {
       line-height: 1.6;
       white-space: pre-wrap;
+    }
+
+    &.developer-scene--background {
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: cover;
+    }
+  }
+
+  .developer-terminal-history {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: 1.2rem;
+
+    > article {
+      padding-bottom: 1rem;
+      border-bottom: 1px dashed color-mix(in srgb, var(--developer-accent) 50%, transparent);
+
+      display: grid;
+      gap: 0.75rem;
+
+      strong {
+        color: #7ddcff;
+      }
+
+      p {
+        margin: 0.3rem 0;
+      }
+
+      small {
+        color: #60758b;
+        font-size: 0.62rem;
+      }
+    }
+  }
+
+  .history-copy--portrait {
+    display: grid;
+    gap: 0.8rem;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  .developer-history-portrait {
+    width: 5.5rem;
+    height: 6.5rem;
+    background: #02060d;
+    border: 1px solid var(--developer-accent);
+    object-fit: cover;
+  }
+
+  .developer-history-scene-image {
+    display: block;
+    width: 100%;
+    max-height: 24rem;
+    background: #02060d;
+    border: 1px solid var(--developer-accent);
+    object-fit: contain;
+  }
+
+  .developer-current-scene-text {
+    margin-bottom: 0;
+  }
+
+  .developer-timer {
+    margin: 0;
+    color: #ffd65a;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-align: center;
+  }
+
+  .developer-minigame-results {
+    padding: 0.8rem;
+    background: #150d25;
+    border: 1px solid #8158c7;
+
+    display: grid;
+    gap: 0.6rem;
+
+    strong {
+      color: #e4c9ff;
+      text-transform: uppercase;
+    }
+
+    span {
+      color: #a99ab9;
+      font-size: 0.7rem;
+      line-height: 1.5;
     }
   }
 

@@ -994,6 +994,55 @@ io.on('connection', (socket) => {
     acknowledge(result);
   });
 
+  socket.on('campaign:dev-minigame-result', (request, acknowledge = () => {}) => {
+    const session = developerSessions.get(socket.id);
+
+    if (!session) {
+      acknowledge({ ok: false, error: 'Start developer mode first.' });
+      return;
+    }
+
+    const activeMinigame = session.state.activeMinigame;
+
+    if (!activeMinigame) {
+      acknowledge({ ok: false, error: 'Launch the story minigame before resolving it.' });
+      return;
+    }
+
+    const scene = session.state.story?.nodes.find(
+      (node) => node.id === activeMinigame.sceneId
+    );
+    const resultId = String(request?.resultId ?? 'cancelled');
+    const availableResults = new Set([
+      ...Object.keys(scene?.resultNext ?? {}),
+      'cancelled'
+    ]);
+
+    if (!availableResults.has(resultId)) {
+      acknowledge({ ok: false, error: 'Choose a result supported by this minigame node.' });
+      return;
+    }
+
+    const result = completeActiveMinigame(session.state, resultId);
+
+    if (result.ok) {
+      resolveDeveloperAutomaticScenes(session.state);
+      session.events.push(createDeveloperEvent(
+        'minigame',
+        `Resolved ${activeMinigame.id} as ${resultId}.`,
+        session.state,
+        {
+          minigameId: activeMinigame.id,
+          resultId
+        }
+      ));
+      trimDeveloperEvents(session.events);
+      emitDeveloperSession(socket, session);
+    }
+
+    acknowledge(result);
+  });
+
   socket.on('campaign:dev-jump-preview', (targets, acknowledge = () => {}) => {
     const session = developerSessions.get(socket.id);
 
