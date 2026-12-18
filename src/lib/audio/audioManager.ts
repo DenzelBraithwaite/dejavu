@@ -47,6 +47,11 @@ type TrackPlaybackSettings = {
   enabled: boolean;
 };
 
+type ReverseAudioWorkerResponse = {
+  error?: string;
+  waveBuffer?: ArrayBuffer;
+};
+
 const activeMusic = new Map<string, ActiveAudio>();
 const activeSounds = new Map<string, ActiveAudio>();
 const pendingPlayback = new Set<HTMLAudioElement>();
@@ -452,6 +457,8 @@ function waitForMetadata(element: HTMLAudioElement): Promise<void> {
 }
 
 async function createReversedAudioUrl(source: string): Promise<string> {
+  let context: AudioContext | null = null;
+
   try {
     const response = await fetch(source);
 
@@ -467,87 +474,58 @@ async function createReversedAudioUrl(source: string): Promise<string> {
       return '';
     }
 
-    const context = new AudioContextConstructor();
+    context = new AudioContextConstructor();
     const decodedAudio = await context.decodeAudioData(encodedAudio.slice(0));
-    const reversedAudio = reverseAudioBuffer(context, decodedAudio);
-    const wave = encodeWaveFile(reversedAudio);
+    const wave = await encodeReversedAudioInWorker(decodedAudio);
 
-    await context.close();
     return URL.createObjectURL(new Blob([wave], { type: 'audio/wav' }));
-  } catch {
+  } catch (error) {
+    console.warn(
+      '[Story audio] Boomerang preparation failed; normal looping will be used.',
+      error
+    );
     return '';
+  } finally {
+    await context?.close();
   }
 }
 
-function reverseAudioBuffer(
-  context: AudioContext,
-  source: AudioBuffer
-): AudioBuffer {
-  const reversed = context.createBuffer(
-    source.numberOfChannels,
-    source.length,
-    source.sampleRate
+function encodeReversedAudioInWorker(source: AudioBuffer): Promise<ArrayBuffer> {
+  const channelBuffers = Array.from(
+    { length: source.numberOfChannels },
+    (_, channelIndex) => source.getChannelData(channelIndex).slice().buffer
   );
 
-  for (let channelIndex = 0; channelIndex < source.numberOfChannels; channelIndex += 1) {
-    const channel = source.getChannelData(channelIndex);
-    const reversedChannel = reversed.getChannelData(channelIndex);
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(
+      new URL('./reverseAudio.worker.ts', import.meta.url),
+      { type: 'module' }
+    );
 
-    for (let sampleIndex = 0; sampleIndex < channel.length; sampleIndex += 1) {
-      reversedChannel[sampleIndex] = channel[channel.length - sampleIndex - 1];
-    }
-  }
+    worker.addEventListener('message', (event: MessageEvent<ReverseAudioWorkerResponse>) => {
+      worker.terminate();
 
-  return reversed;
-}
+      if (!event.data.waveBuffer) {
+        reject(new Error(event.data.error ?? 'Audio reversal failed.'));
+        return;
+      }
 
-function encodeWaveFile(buffer: AudioBuffer): ArrayBuffer {
-  const channelCount = buffer.numberOfChannels;
-  const bytesPerSample = 2;
-  const blockAlignment = channelCount * bytesPerSample;
-  const dataLength = buffer.length * blockAlignment;
-  const wave = new ArrayBuffer(44 + dataLength);
-  const view = new DataView(wave);
-  let offset = 0;
+      resolve(event.data.waveBuffer);
+    }, { once: true });
 
-  writeWaveText(view, 0, 'RIFF');
-  view.setUint32(4, 36 + dataLength, true);
-  writeWaveText(view, 8, 'WAVE');
-  writeWaveText(view, 12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, channelCount, true);
-  view.setUint32(24, buffer.sampleRate, true);
-  view.setUint32(28, buffer.sampleRate * blockAlignment, true);
-  view.setUint16(32, blockAlignment, true);
-  view.setUint16(34, bytesPerSample * 8, true);
-  writeWaveText(view, 36, 'data');
-  view.setUint32(40, dataLength, true);
-  offset = 44;
+    worker.addEventListener('error', (event) => {
+      worker.terminate();
+      reject(new Error(event.message || 'Audio reversal worker failed.'));
+    }, { once: true });
 
-  for (let sampleIndex = 0; sampleIndex < buffer.length; sampleIndex += 1) {
-    for (let channelIndex = 0; channelIndex < channelCount; channelIndex += 1) {
-      const sample = Math.max(
-        -1,
-        Math.min(1, buffer.getChannelData(channelIndex)[sampleIndex])
-      );
-
-      view.setInt16(
-        offset,
-        sample < 0 ? sample * 0x8000 : sample * 0x7fff,
-        true
-      );
-      offset += bytesPerSample;
-    }
-  }
-
-  return wave;
-}
-
-function writeWaveText(view: DataView, offset: number, value: string): void {
-  for (let index = 0; index < value.length; index += 1) {
-    view.setUint8(offset + index, value.charCodeAt(index));
-  }
+    worker.postMessage(
+      {
+        channelBuffers,
+        sampleRate: source.sampleRate
+      },
+      channelBuffers
+    );
+  });
 }
 
 function prepareTrack(

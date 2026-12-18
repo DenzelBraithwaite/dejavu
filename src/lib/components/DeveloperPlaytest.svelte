@@ -231,13 +231,21 @@
   }
 
   function effectDuration(effect: StoryNode | undefined, fallback: number): string {
-    return `${Math.max(0.1, Number(effect?.effectDurationSeconds ?? fallback))}s`;
+    const minimumDuration = effect?.effectLoop ? 0.25 : 0.1;
+    const configuredDuration = Number(effect?.effectDurationSeconds ?? fallback);
+    const safeDuration = Number.isFinite(configuredDuration)
+      ? Math.min(60, Math.max(minimumDuration, configuredDuration))
+      : fallback;
+
+    return `${safeDuration}s`;
   }
 
   function effectIterations(effect: StoryNode): string {
+    const configuredIterations = Math.trunc(Number(effect.effectIterations ?? 1));
+
     return effect.effectLoop
       ? 'infinite'
-      : String(Math.max(1, Math.trunc(Number(effect.effectIterations ?? 1))));
+      : String(Math.min(50, Math.max(1, configuredIterations || 1)));
   }
 
   function panelAnimation(panel: DeveloperPlayerPanel): string {

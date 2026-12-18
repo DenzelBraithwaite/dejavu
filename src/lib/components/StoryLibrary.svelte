@@ -155,6 +155,12 @@
     'minigame',
     'vote'
   ]);
+  const automaticRuntimeNodeTypes = new Set([
+    'change-character',
+    'clear-terminal',
+    'condition',
+    'label'
+  ]);
 
   let mode: EditorMode = 'library';
   let newTitle = '';
@@ -2218,6 +2224,8 @@
     const reachableNodeIds = collectReachableNodeIds(story, enabledStartIds);
     const seenNodeIds = new Set<string>();
 
+    addAutomaticCycleIssues(issues, story, reachableNodeIds);
+
     for (const node of story.nodes) {
       const nodeTitle = displayNodeName(node);
       const map = nodeMap(node);
@@ -2373,9 +2381,133 @@
           blocksPlay: true
         });
       }
+
+      if (node.type === 'checkpoint' && map === 'multiplayer') {
+        addCheckpointValidationIssue(
+          issues,
+          story,
+          node,
+          reachableNodeIds
+        );
+      }
     }
 
     return issues;
+  }
+
+  function addAutomaticCycleIssues(
+    issues: StoryValidationIssue[],
+    story: StoryDocument,
+    reachableNodeIds: Set<string>
+  ): void {
+    const nodesById = new Map(story.nodes.map((node) => [node.id, node]));
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const reported = new Set<string>();
+
+    function visit(nodeId: string): void {
+      const node = nodesById.get(nodeId);
+
+      if (!node
+        || visited.has(nodeId)
+        || !reachableNodeIds.has(nodeId)
+        || !automaticRuntimeNodeTypes.has(node.type)) {
+        return;
+      }
+
+      visiting.add(nodeId);
+
+      for (const field of routeFields(node)) {
+        const destinationId = getRouteValue(node, field);
+        const destination = nodesById.get(destinationId);
+
+        if (!destination || !automaticRuntimeNodeTypes.has(destination.type)) {
+          continue;
+        }
+
+        if (visiting.has(destinationId)) {
+          const issueKey = [nodeId, destinationId].sort().join(':');
+
+          if (!reported.has(issueKey)) {
+            issues.push({
+              id: `node:${nodeId}:automatic-cycle`,
+              title: `${displayNodeName(node)} creates an automatic loop`,
+              message: `${node.id} routes through automatic nodes and returns without waiting for player input.`,
+              fix: 'Route one branch to a player-facing scene before returning to an earlier automatic node.',
+              nodeId: node.id,
+              map: nodeMap(node),
+              blocksSave: false,
+              blocksPlay: true
+            });
+            reported.add(issueKey);
+          }
+
+          continue;
+        }
+
+        visit(destinationId);
+      }
+
+      visiting.delete(nodeId);
+      visited.add(nodeId);
+    }
+
+    for (const nodeId of reachableNodeIds) {
+      visit(nodeId);
+    }
+  }
+
+  function addCheckpointValidationIssue(
+    issues: StoryValidationIssue[],
+    story: StoryDocument,
+    node: StoryNode,
+    reachableNodeIds: Set<string>
+  ): void {
+    const checkpointId = node.checkpointId ?? node.id;
+    const checkpointNodes = story.nodes.filter((candidate) => (
+      candidate.type === 'checkpoint'
+      && reachableNodeIds.has(candidate.id)
+      && (candidate.checkpointId ?? candidate.id) === checkpointId
+    ));
+    const hasSharedCheckpoint = checkpointNodes.some(
+      (candidate) => candidate.audience === 'both'
+    );
+    const hasPlayerOneCheckpoint = checkpointNodes.some(
+      (candidate) => candidate.audience === 'p1'
+    );
+    const hasPlayerTwoCheckpoint = checkpointNodes.some(
+      (candidate) => candidate.audience === 'p2'
+    );
+    const destinations = new Set(
+      checkpointNodes.map((candidate) => candidate.next ?? '')
+    );
+
+    if (!hasSharedCheckpoint && !(hasPlayerOneCheckpoint && hasPlayerTwoCheckpoint)) {
+      issues.push({
+        id: `node:${node.id}:unmatched-checkpoint`,
+        title: `${displayNodeName(node)} cannot synchronize both players`,
+        message: `${node.id} has no reachable checkpoint with the same synchronization ID for the other player.`,
+        fix: 'Use one Shared-lane checkpoint, or add matching Player 1 and Player 2 checkpoints with the same Checkpoint ID.',
+        nodeId: node.id,
+        map: 'multiplayer',
+        blocksSave: false,
+        blocksPlay: true
+      });
+      return;
+    }
+
+    if (destinations.size > 1) {
+      issues.push({
+        id: `node:${node.id}:mismatched-checkpoint-route`,
+        title: `${displayNodeName(node)} disagrees with its matching checkpoint`,
+        message: `The checkpoints using ${checkpointId} route to different destinations.`,
+        fix: 'Connect every matching checkpoint to the same Shared-lane destination.',
+        nodeId: node.id,
+        map: 'multiplayer',
+        blocksSave: false,
+        blocksPlay: true
+      });
+    }
   }
 
   function buildChapterIssueCounts(story: StoryDocument): Record<string, number> {

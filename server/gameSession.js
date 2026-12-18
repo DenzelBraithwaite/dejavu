@@ -5,6 +5,8 @@ const DEFAULT_TIMED_CHOICE_DURATION_MS = 20_000;
 const AGREED_VOTE_REVEAL_MS = 1_500;
 const DISAGREED_VOTE_REVEAL_MS = 3_500;
 const FINAL_VOTE_RESULT_MS = 1_000;
+const RAPID_TRANSITION_WINDOW_MS = 750;
+const rapidTransitions = new WeakMap();
 
 const DEFAULT_STATS = {
   p1: {
@@ -1093,7 +1095,30 @@ function handleCheckpoint(state, playerId, scene, action) {
   state.checkpoints[checkpointId] = [...arrivals];
 
   if (arrivals.size === activePlayerIds(state).length) {
-    setSharedScene(state, scene.next);
+    const checkpointNodes = state.story?.nodes.filter((candidate) => (
+      candidate.type === 'checkpoint'
+      && (candidate.checkpointId ?? candidate.id) === checkpointId
+    )) ?? [];
+    const destinations = new Set(
+      checkpointNodes.map((candidate) => candidate.next ?? '')
+    );
+
+    if (destinations.size > 1) {
+      return actionError(
+        'Matching checkpoints route to different destinations. Connect every matching checkpoint to the same Shared-lane node.'
+      );
+    }
+
+    if (!recordRapidTransition(state, `checkpoint:${checkpointId}`)) {
+      return actionError(
+        'This checkpoint was reached repeatedly without an interactive scene. Check the story routes for a loop.'
+      );
+    }
+
+    // A later visit must collect a fresh arrival from every player. Keeping
+    // old arrivals would let checkpoint cycles resolve without waiting.
+    delete state.checkpoints[checkpointId];
+    setSharedScene(state, [...destinations][0] ?? scene.next);
   }
 
   return actionSuccess();
@@ -1500,6 +1525,12 @@ function handleClearTerminal(state, playerId, scene, action) {
     return actionError('This scene clears the terminal automatically.');
   }
 
+  if (!recordRapidTransition(state, `clear-terminal:${playerId}:${scene.id}`)) {
+    return actionError(
+      'Clear Terminal was reached repeatedly without an interactive scene. Check the story routes for a loop.'
+    );
+  }
+
   state.terminalOutput[playerId] = [];
   setPlayerScene(state, playerId, scene.next);
   return actionSuccess();
@@ -1833,6 +1864,21 @@ function activePlayerIds(state) {
   return state.sessionMode === 'singleplayer' && state.soloPlayerId
     ? [state.soloPlayerId]
     : PLAYER_IDS;
+}
+
+function recordRapidTransition(state, key) {
+  const now = Date.now();
+  const transitionTimes = rapidTransitions.get(state) ?? new Map();
+  const previousTransition = transitionTimes.get(key) ?? 0;
+
+  rapidTransitions.set(state, transitionTimes);
+
+  if (now - previousTransition < RAPID_TRANSITION_WINDOW_MS) {
+    return false;
+  }
+
+  transitionTimes.set(key, now);
+  return true;
 }
 
 function applyEffects(state, playerId, effects) {
