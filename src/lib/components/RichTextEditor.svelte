@@ -1,13 +1,9 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import type { RichTextFormat } from '../stores/library';
-  import {
-    createRichTextSegments,
-    richTextSegmentStyle,
-    type RichTextSegment
-  } from '../story/richText';
 
   export let id = '';
+  export let label = 'Terminal message';
   export let value = '';
   export let formats: RichTextFormat[] = [];
   export let rows = 5;
@@ -23,7 +19,6 @@
   let selectionItalic = false;
   let hasSelectedText = false;
   let baseHeight = 110;
-  let formattedSegments: RichTextSegment[] = [];
   let formatFeedback = '';
   let formatFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -32,7 +27,6 @@
     formats = [];
   }
   $: hasSelectedText = selectionEnd > selectionStart;
-  $: formattedSegments = createRichTextSegments(value, formats);
   $: selectionBold = selectionHasProperty(
     'bold',
     selectionStart,
@@ -339,7 +333,7 @@
 </script>
 
 <div class="rich-text-editor">
-  <label class="message-label" for={id}>Terminal message</label>
+  <label class="message-label" for={id}>{label}</label>
   <textarea
     {id}
     {rows}
@@ -354,110 +348,99 @@
     on:mouseup={rememberSelection}
   ></textarea>
 
-  <section class="formatted-preview" aria-label="Formatted terminal message preview">
-    <span class="formatted-preview-label">Live formatted preview</span>
-    <div class="formatted-preview-message">
-      {#if formattedSegments.length > 0}
-        {#each formattedSegments as segment}
-          <span style={richTextSegmentStyle(segment)}>{segment.text}</span>
-        {/each}
-      {:else}
-        <span class="formatted-preview-placeholder">
-          Your styled terminal message will appear here.
-        </span>
-      {/if}
+  <slot />
+
+  <details class="format-tools" open={hasSelectedText}>
+    <summary>Text formatting</summary>
+
+    <div
+      class:visible={Boolean(formatFeedback)}
+      class="format-feedback"
+      role="status"
+      aria-live="polite"
+    >
+      {formatFeedback}
     </div>
-  </section>
 
-  <div
-    class:visible={Boolean(formatFeedback)}
-    class="format-feedback"
-    role="status"
-    aria-live="polite"
-  >
-    {formatFeedback}
-  </div>
+    <div class="formatting-heading">
+      <strong>Format selected text</strong>
+      <span class:selection-ready={hasSelectedText}>
+        {hasSelectedText
+          ? `${selectionEnd - selectionStart} characters selected — choose a format below.`
+          : 'Highlight words in the message above to unlock these controls.'}
+      </span>
+    </div>
 
-  <div class="formatting-heading">
-    <strong>Format selected text</strong>
-    <span class:selection-ready={hasSelectedText}>
-      {hasSelectedText
-        ? `${selectionEnd - selectionStart} characters selected — choose a format below.`
-        : 'Highlight words in the message above to unlock these controls.'}
-    </span>
-  </div>
+    <div class="formatting-toolbar" aria-label="Selected text formatting controls">
+      <fieldset>
+        <legend>Weight</legend>
+        <div>
+          <button
+            class:active={!selectionBold}
+            type="button"
+            disabled={!hasSelectedText}
+            on:click={() => setBold(false)}
+          >Normal</button>
+          <button
+            class:active={selectionBold}
+            type="button"
+            disabled={!hasSelectedText}
+            on:click={() => setBold(true)}
+          ><strong>Bold</strong></button>
+        </div>
+      </fieldset>
 
-  <div class="formatting-toolbar" aria-label="Selected text formatting controls">
-    <fieldset>
-      <legend>Weight</legend>
-      <div>
-        <button
-          class:active={!selectionBold}
-          type="button"
-          disabled={!hasSelectedText}
-          on:click={() => setBold(false)}
-        >Normal</button>
-        <button
-          class:active={selectionBold}
-          type="button"
-          disabled={!hasSelectedText}
-          on:click={() => setBold(true)}
-        ><strong>Bold</strong></button>
-      </div>
-    </fieldset>
+      <fieldset>
+        <legend>Style</legend>
+        <div>
+          <button
+            class:active={!selectionItalic}
+            type="button"
+            disabled={!hasSelectedText}
+            on:click={() => setItalic(false)}
+          >Normal</button>
+          <button
+            class:active={selectionItalic}
+            type="button"
+            disabled={!hasSelectedText}
+            on:click={() => setItalic(true)}
+          ><em>Italic</em></button>
+        </div>
+      </fieldset>
 
-    <fieldset>
-      <legend>Style</legend>
-      <div>
-        <button
-          class:active={!selectionItalic}
-          type="button"
-          disabled={!hasSelectedText}
-          on:click={() => setItalic(false)}
-        >Normal</button>
-        <button
-          class:active={selectionItalic}
-          type="button"
-          disabled={!hasSelectedText}
-          on:click={() => setItalic(true)}
-        ><em>Italic</em></button>
-      </div>
-    </fieldset>
+      <fieldset class="color-format-control">
+        <legend>Text color</legend>
+        <input type="color" bind:value={textColor} aria-label="Selected text color">
+        <button type="button" disabled={!hasSelectedText} on:click={applyTextColor}>Apply color</button>
+        <button type="button" disabled={!hasSelectedText} on:click={clearTextColor}>Default</button>
+      </fieldset>
 
-    <fieldset class="color-format-control">
-      <legend>Text color</legend>
-      <input type="color" bind:value={textColor} aria-label="Selected text color">
-      <button type="button" disabled={!hasSelectedText} on:click={applyTextColor}>Apply color</button>
-      <button type="button" disabled={!hasSelectedText} on:click={clearTextColor}>Default</button>
-    </fieldset>
+      <fieldset class="color-format-control">
+        <legend>Highlight</legend>
+        <input type="color" bind:value={highlightColor} aria-label="Selected text highlight color">
+        <button type="button" disabled={!hasSelectedText} on:click={applyHighlightColor}>Apply highlight</button>
+        <button type="button" disabled={!hasSelectedText} on:click={clearHighlightColor}>Remove</button>
+      </fieldset>
+    </div>
 
-    <fieldset class="color-format-control">
-      <legend>Highlight</legend>
-      <input type="color" bind:value={highlightColor} aria-label="Selected text highlight color">
-      <button type="button" disabled={!hasSelectedText} on:click={applyHighlightColor}>Apply highlight</button>
-      <button type="button" disabled={!hasSelectedText} on:click={clearHighlightColor}>Remove</button>
-    </fieldset>
-  </div>
+    <p class="formatting-help">
+      Color, highlight, weight, and italic formatting only affect the selected
+      characters. Formats can overlap and are shown when the story runs.
+    </p>
 
-  <p class="formatting-help">
-    Color, highlight, weight, and italic formatting only affect the selected
-    characters. Formats can overlap and are shown when the story runs.
-  </p>
-
-  <button
-    class="clear-formatting-button"
-    type="button"
-    disabled={!hasSelectedText}
-    on:click={clearAllFormatting}
-  >Clear formatting from selection</button>
+    <button
+      class="clear-formatting-button"
+      type="button"
+      disabled={!hasSelectedText}
+      on:click={clearAllFormatting}
+    >Clear formatting from selection</button>
+  </details>
 </div>
 
 <style lang="scss">
   .rich-text-editor {
     width: 100%;
-    padding: 14px;
-    background: #08121f;
-    border: 1px solid #294668;
+    container-type: inline-size;
 
     display: grid;
     gap: 12px;
@@ -469,41 +452,14 @@
     gap: 10px;
   }
 
-  .formatted-preview {
-    min-width: 0;
-    padding: 12px;
-    background:
-      linear-gradient(90deg, rgb(34 211 238 / 8%), transparent 42%),
-      #050b14;
-    border: 1px solid #315b78;
+  .format-tools {
+    margin-top: 4px;
 
-    display: grid;
-    gap: 8px;
-  }
-
-  .formatted-preview-label {
-    color: #67e8f9;
-    font-size: 0.62rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .formatted-preview-message {
-    min-height: 44px;
-    padding: 10px;
-    color: #e8edf6;
-    background: #08121f;
-    border-left: 3px solid #22d3ee;
-    font-size: 0.83rem;
-    line-height: 1.55;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-  }
-
-  .formatted-preview-placeholder {
-    color: #6f8298;
-    font-style: italic;
+    summary {
+      padding: 10px 0;
+      color: #c2adff;
+      cursor: pointer;
+    }
   }
 
   .format-feedback {
@@ -637,7 +593,14 @@
     box-sizing: border-box;
     resize: vertical;
     max-height: min(70vh, 720px);
-    line-height: 1.55;
+    line-height: 1.65;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid #546781;
+    border-radius: 0;
+    background: transparent;
+    color: #c5f5fe;
+    font-size: 1rem;
   }
 
   .clear-formatting-button {
@@ -646,7 +609,7 @@
     background: #101b2a;
   }
 
-  @media (max-width: 560px) {
+  @container (max-width: 410px) {
     .formatting-toolbar {
       grid-template-columns: 1fr;
     }

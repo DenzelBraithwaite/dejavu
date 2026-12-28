@@ -1,3 +1,5 @@
+import { hideKaptainSecrets, playKaptain, resetKaptain } from './kaptain.js';
+
 const SUITS = ['purple', 'pink', 'yellow', 'cyan', 'blue'];
 const SUIT_NAMES = {
   purple: 'Purple Cougar',
@@ -32,6 +34,7 @@ const DRONE_LIMITED_ABILITIES = ['long-shot', 'pulse', 'jump', 'shield'];
 // Arcade sessions share transport and lifecycle behavior, while each module owns its rules.
 export function createArcadeSessions() {
   return {
+    kaptain: createBaseState('kaptain'),
     'lo-hi': createLoHiState(),
     mastermind: createMastermindState(),
     chopsticks: createChopsticksState(),
@@ -49,6 +52,14 @@ export function joinArcadeGame(sessions, gameId, playerId, playerName, requested
 
   const nextMode = resolveMode(gameId, requestedMode);
 
+  if (gameId === 'kaptain' && state.participants[playerId]) {
+    return successResult();
+  }
+
+  if (gameId === 'kaptain' && state.mode === 'solo' && participantCount(state)) {
+    return errorResult('Another captain is sailing solo.');
+  }
+
   if (state.mode && state.mode !== nextMode && participantCount(state) > 0) {
     return errorResult(`The active table is configured for ${state.mode.toUpperCase()}.`);
   }
@@ -59,7 +70,7 @@ export function joinArcadeGame(sessions, gameId, playerId, playerName, requested
   state.players[playerId].name = playerName;
   state.departureNotice = null;
 
-  if (nextMode === 'solo') {
+  if (nextMode === 'solo' && gameId !== 'kaptain') {
     const cpuId = playerId === 'p1' ? 'p2' : 'p1';
     state.players[cpuId].name = 'ICE CPU';
   }
@@ -104,6 +115,10 @@ export function performArcadeAction(sessions, gameId, playerId, action) {
 
   if (!state || state.status !== 'playing' || !state.participants[playerId]) {
     return errorResult('This game is not accepting moves.');
+  }
+
+  if (gameId === 'kaptain') {
+    return playKaptain(state, playerId, action);
   }
 
   if (gameId === 'lo-hi') {
@@ -166,6 +181,10 @@ export function getArcadeSnapshot(sessions, gameId, playerId = null) {
 
   const snapshot = structuredClone(state);
   snapshot.participantCount = participantCount(state);
+
+  if (gameId === 'kaptain') {
+    hideKaptainSecrets(snapshot);
+  }
 
   if (gameId === 'mastermind') {
     delete snapshot.secret;
@@ -296,6 +315,10 @@ function resetGame(state) {
     p1: false,
     p2: false
   };
+
+  if (state.game === 'kaptain') {
+    resetKaptain(state);
+  }
 
   if (state.game === 'lo-hi') {
     state.currentCard = randomCard();
@@ -1119,7 +1142,7 @@ function formatDroneCommand(command) {
 }
 
 function resolveMode(gameId, requestedMode) {
-  if (['firewall-auction', 'drone-relay'].includes(gameId)) {
+  if (['firewall-auction', 'drone-relay', 'kaptain'].includes(gameId)) {
     return requestedMode === 'solo'
       ? 'solo'
       : 'versus';

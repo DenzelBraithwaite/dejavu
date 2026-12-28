@@ -23,7 +23,7 @@ export default defineConfig({
           }
 
           if (moduleId.includes('/src/lib/components/')
-            && /\/(Billywig|Chopsticks|DroneRelay|FirewallAuction|LoHi|Mastermind|NetRunners|PacketWar|Pigz|TraceRace)\.svelte$/.test(moduleId)) {
+            && /\/(Billywig|Chopsticks|DroneRelay|FirewallAuction|Kaptain|LoHi|Mastermind|NetRunners|PacketWar|Pigz|TraceRace)\.svelte$/.test(moduleId)) {
             return 'minigames';
           }
 

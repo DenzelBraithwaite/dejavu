@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0a0926"/>
+      <stop offset=".55" stop-color="#532177"/>
+      <stop offset="1" stop-color="#f45c88"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffe4a0"/>
+      <stop offset="1" stop-color="#ff5689"/>
+    </linearGradient>
+    <pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path stroke="#060825" stroke-opacity=".23" d="M0 0h4"/>
+    </pattern>
+    <path id="arm" d="M0 0C65-93 5-115 37-152S125-146 91-109C101-146 48-140 60-98S105-40 79 0Z" fill="#0c102f" stroke="#d45cbd" stroke-width="3"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h640v251H0z"/>
+  <circle fill="url(#sun)" cx="322" cy="156" r="121"/>
+  <path stroke="#823774" stroke-width="3" d="M199 169h246m-240 14h240m-240 17h240m-240 19h240"/>
+  <path stroke="#f6c4ed" stroke-width="2" d="M104 47h10m-5-5v10m421 11h12m-6-6v12M58 135h7m417-92h4m-316 37h7m270 4h5M72 82h3m510 28h8"/>
+  <path fill="#251544" d="m0 168 70 47 39-16 44 23 37-6 60 27H0zm640-26-45 48-38-4-42 38-21-13-93 35h239z"/>
+  <path fill="#101338" d="M0 234h640v86H0z"/>
+  <g stroke="#f080a5" stroke-width="4">
+    <path d="M181 242h274m-248 9h204m-155 11h140m-148 14h70m16 0h45m-90 12h63"/>
+  </g>
+  <use href="#arm" transform="translate(89 257) rotate(-9)"/>
+  <use href="#arm" transform="translate(569 253) scale(-1.08 1.14)"/>
+  <g fill="#0c0f2e" stroke="#0c0f2e" stroke-linejoin="round">
+    <path stroke-width="6" d="M316 59v156m-57-106v109m119-91v86"/>
+    <path d="m316 60 56 12-56 8zm-58 49-27 7 27 6z"/>
+    <path stroke-width="3" d="M316 88 205 213m111-121 110 109"/>
+    <path d="M271 93h87q-11 26 4 43l-98-6q16-14 7-37Zm-2 47 96 7q-14 26 5 49l-109-5q22-21 8-51Zm-12-13-42 59 42 11zm125 8 42 53-42 5z"/>
+    <path d="m193 198 65 14h104l77-22-46 44H236z"/>
+  </g>
+  <path stroke="#63efdb" stroke-width="3" d="M237 215h23m5 3h104l35-9M10 251h71m-25 11h98m-33-15h51m250 17h87m-32-12h68m5 11h61M0 293h161m-55-12h85m236 14h168"/>
+  <path fill="#080d27" d="M0 270q64 21 120 0t126 12q98 44 206 5t188-8v41H0z"/>
+  <path fill="url(#lines)" d="M0 0h640v320H0z"/>
+</svg>

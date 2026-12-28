@@ -149,6 +149,7 @@ const billywigReportedOutcomes = {};
 let pigzCompletionSceneId = null;
 const pigzFinishedPlayers = new Set();
 const storyMinigameFinishedPlayers = {
+  kaptain: new Set(),
   'trace-race': new Set(),
   'packet-war': new Set(),
   'lo-hi': new Set(),
@@ -158,6 +159,7 @@ const storyMinigameFinishedPlayers = {
   'drone-relay': new Set()
 };
 const storyMinigameCompletionScenes = {
+  kaptain: null,
   'trace-race': null,
   'packet-war': null,
   'lo-hi': null,
@@ -1189,6 +1191,7 @@ io.on('connection', (socket) => {
       return;
     }
 
+    resetKaptainVoyage();
     campaignState = createCampaignState(story, {
       mode: activeStoryMode,
       soloPlayerId: activeSoloPlayerId,
@@ -1342,6 +1345,7 @@ io.on('connection', (socket) => {
         throw new Error('That save belongs to a different cartridge.');
       }
 
+      resetKaptainVoyage();
       campaignState = restoredCampaign;
       activeStoryMode = campaignState.sessionMode ?? 'multiplayer';
       activeSoloPlayerId = campaignState.soloPlayerId ?? null;
@@ -1725,6 +1729,16 @@ io.on('connection', (socket) => {
   socket.on('arcade:join', (gameId, mode, scope = 'main', callback = () => {}) => {
     const acknowledge = typeof scope === 'function' ? scope : callback;
     const sessionScope = scope === 'story' ? 'story' : 'main';
+
+    if (gameId === 'kaptain' && sessionScope === 'story') {
+      if (campaignState.activeMinigame?.id !== gameId) {
+        acknowledge({ ok: false, error: 'No active Kaptain encounter.' });
+        return;
+      }
+
+      mode = campaignState.sessionMode === 'singleplayer' ? 'solo' : 'versus';
+    }
+
     const arcadePlayerId = sessionScope === 'story'
       ? resolveCampaignPlayerId(playerId)
       : playerId;
@@ -1742,7 +1756,9 @@ io.on('connection', (socket) => {
       sessions,
       gameId,
       arcadePlayerId,
-      campaignState.players[arcadePlayerId].name,
+      sessionScope === 'main' && gameId === 'kaptain'
+        ? selectedCharacter(playerId)?.name ?? playerId
+        : campaignState.players[arcadePlayerId].name,
       mode
     );
     acknowledge(result);
@@ -1792,6 +1808,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('arcade:restart', (gameId, scope = 'main') => {
+    if (gameId === 'kaptain') {
+      return;
+    }
+
     const sessionScope = scope === 'story' ? 'story' : 'main';
     const sessions = sessionScope === 'story' ? storyArcadeSessions : arcadeSessions;
     restartArcadeGame(sessions, gameId);
@@ -1846,7 +1866,7 @@ io.on('connection', (socket) => {
 
     for (const gameId of Object.keys(arcadeSessions)) {
       leaveArcadeGame(arcadeSessions, gameId, playerId);
-      leaveArcadeGame(storyArcadeSessions, gameId, playerId);
+      leaveArcadeGame(storyArcadeSessions, gameId, resolveCampaignPlayerId(playerId));
       broadcastArcadeState(gameId, 'main');
       broadcastArcadeState(gameId, 'story');
     }
@@ -2361,6 +2381,7 @@ function synchronizeActiveStory(preferredPlayerId = null, forceReload = false) {
   const story = storyRepository.getStory(nextStoryId);
 
   if (story) {
+    resetKaptainVoyage();
     campaignState = createCampaignState(story, {
       mode: nextMode,
       soloPlayerId: activeSoloPlayerId,
@@ -2482,6 +2503,19 @@ function resetPigzCompletion() {
 
 function completeStoryMinigame(minigameId, playerId, acknowledge, reportedOutcome = '') {
   const storyPlayerId = resolveCampaignPlayerId(playerId);
+
+  if (minigameId === 'kaptain') {
+    if (storyArcadeSessions.kaptain.status !== 'finished') {
+      acknowledge({ ok: false, error: 'Finish the voyage first.' });
+      return;
+    }
+
+    // Shared story branches use the result from the first story seat.
+    const perspective = campaignState.sessionMode === 'multiplayer' ? 'p1' : storyPlayerId;
+    const winner = storyArcadeSessions.kaptain.winner;
+
+    reportedOutcome = winner === 'tie' ? 'draw' : winner === perspective ? 'won' : 'lost';
+  }
 
   if (campaignState.activeMinigame?.id !== minigameId) {
     acknowledge({
@@ -2616,6 +2650,15 @@ function resolveStoryMinigameOutcome(minigameId) {
   }
 
   return 'lost';
+}
+
+// A cartridge reload starts a fresh voyage even at the same minigame node.
+function resetKaptainVoyage() {
+  if (campaignState.activeMinigame?.id === 'kaptain') {
+    storyMinigameFinishedPlayers.kaptain.clear();
+    storyMinigameCompletionScenes.kaptain = null;
+    resetCompletedStoryMinigame('kaptain');
+  }
 }
 
 function resetCompletedStoryMinigame(minigameId) {

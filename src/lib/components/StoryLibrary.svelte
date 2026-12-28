@@ -25,6 +25,9 @@
   import { campaignState } from '../stores/campaign';
   import { sessionState, type PlayerId } from '../stores/session';
   import RichTextEditor from './RichTextEditor.svelte';
+  import { Maximize, Trash2, UserRound } from 'lucide-svelte';
+  import ScriptButtons from './story-editor/ScriptButtons.svelte';
+  import ScriptPreview from './story-editor/ScriptPreview.svelte';
   import StoryChapterManager from './story-editor/StoryChapterManager.svelte';
   import StoryEditorGuide from './story-editor/StoryEditorGuide.svelte';
   import StoryEditorToolbar from './story-editor/StoryEditorToolbar.svelte';
@@ -132,6 +135,7 @@
     'hacking'
   ];
   const minigamesWithDraws = new Set([
+    'kaptain',
     'billywig',
     'lo-hi',
     'firewall-auction',
@@ -239,6 +243,8 @@
   };
   let editorLockStoryId = '';
   let inspectorExpanded = false;
+  let inspectorTab = '';
+  let speakerOpen = false;
   let inspectorWidth = 340;
   let inspectorResizeStartX = 0;
   let inspectorResizeStartWidth = 340;
@@ -507,6 +513,72 @@
     editingStory.protected = false;
     unprotectConfirmationOpen = false;
     refreshStory();
+  }
+
+  function inspectorTasks(node: StoryNode, chapters: boolean) {
+    const tabs = [];
+    const taskNames: Record<string, string> = {
+      image: 'Image',
+      input: 'Response',
+      choice: 'Options',
+      'timed-choice': 'Options',
+      vote: 'Options',
+      'dice-check': 'Roll',
+      minigame: 'Game',
+      conversation: 'Turns',
+      checkpoint: 'Sync',
+      condition: 'Rule',
+      audio: 'Audio',
+      note: 'Note',
+      label: 'Label'
+    };
+
+    if (hasTerminalScript(node)) {
+      tabs.push({ id: 'write', label: 'Write' });
+    }
+
+    if (!['dialogue', 'ending', 'clear-terminal'].includes(node.type)) {
+      tabs.push({ id: 'settings', label: taskNames[node.type] ?? 'Settings' });
+    }
+
+    if (chapters || !nodeIsStart(node) || allRouteFields(node).length || !tabs.length) {
+      tabs.push({ id: 'routes', label: isCompanionNode(node) ? 'Host' : 'Routes' });
+    }
+
+    if (nodeHasButtons(node)) {
+      tabs.push({ id: 'buttons', label: node.choices ? 'Buttons' : 'Button' });
+    }
+
+    return tabs;
+  }
+
+  function hasTerminalScript(node: StoryNode): boolean {
+    return !['condition', 'clear-terminal', 'note', 'label'].includes(node.type)
+      && !(isCompanionNode(node) && node.attachedTo !== undefined);
+  }
+
+  function inspectorRouteTitle(node: StoryNode, field: string): string {
+    const labels: Record<string, string> = {
+      next: 'Next node',
+      trueNext: 'When true',
+      falseNext: 'When false',
+      success: 'Success',
+      failure: 'Failure'
+    };
+
+    if (field.startsWith('choices.')) {
+      const index = Number(field.split('.')[1]);
+
+      return `Option ${index + 1} · ${node.choices?.[index]?.label || 'Untitled'}`;
+    }
+
+    return labels[field] ?? routeFieldLabel(node, field);
+  }
+
+  function chooseInspectorTab(tab: string): void {
+    inspectorTab = tab;
+    inspectorElement?.querySelector('.inspector-body')?.scrollTo({ top: 0 });
+    inspectorElement?.querySelector('.inspector-scroll-content')?.scrollTo({ top: 0 });
   }
 
   function openExpandedInspector(node: StoryNode): void {
@@ -881,6 +953,24 @@
   $: selectedNode = editingStory?.nodes.find(
     (node) => node.id === selectedNodeId
   ) ?? null;
+
+  // Only reset the writing surface when the selection changes, never on a keystroke.
+  $: if (selectedNodeId) {
+    speakerOpen = false;
+    chooseInspectorTab('');
+  }
+
+  $: inspectorTabs = selectedNode ? inspectorTasks(selectedNode, Boolean(editingStory?.chapters.length)) : [];
+  $: currentTab = inspectorTabs.find((tab) => tab.id === inspectorTab)?.id ?? inspectorTabs[0]?.id;
+  $: hasScript = selectedNode && hasTerminalScript(selectedNode);
+  $: scriptCharacter = speakerCharacters.find((character) => character.id === selectedNode?.characterId);
+  $: scriptSpeaker = scriptCharacter?.name ?? selectedNode?.speaker ?? '';
+  $: scriptPortrait = scriptCharacter
+    ? characterExpressionImage(scriptCharacter, selectedNode.expression)
+    : selectedNode?.portrait ?? '';
+  $: scriptPosition = scriptCharacter
+    ? characterExpressionPosition(scriptCharacter, selectedNode.expression)
+    : selectedNode?.portraitPosition ?? { x: 50, y: 50 };
   $: scheduleGraphPresentationForState(
     storyRevision,
     mapZoom,
@@ -6195,1462 +6285,1383 @@
               >×</button>
             {/if}
 
-            <div class="inspector-scroll-content">
             <div class="inspector-heading">
               <div>
-                <p>NODE INSPECTOR</p>
-                <h2>{selectedNode.type}</h2>
+                <p>{selectedNode.audience === 'both' ? 'Shared' : selectedNode.audience === 'p2' ? 'Player 2' : 'Player 1'}</p>
+                <h2>{nodeTypeName(selectedNode.type)}</h2>
                 <code>{selectedNode.id}</code>
               </div>
+              {#if !inspectorExpanded}
+                <button class="expand-script" type="button" on:click={() => openExpandedInspector(selectedNode)}>
+                  <Maximize size={15} /> Expand
+                </button>
+              {/if}
             </div>
 
-            {#if activeStoryMap === 'singleplayer' && ['checkpoint', 'conversation', 'vote'].includes(selectedNode.type)}
-              <p class="inspector-warning">This is a multiplayer-only node. Replace it before playing this solo map.</p>
-            {/if}
-
-            {#if editingStory.chapters.length > 0}
-              <section class="inspector-property-group chapter-property-group">
-                <h3>Chapter</h3>
-                <label>
-                  <span>Chapter assignment</span>
-                  <select
-                    value={selectedNode.chapterId ?? ''}
-                    disabled={isCompanionNode(selectedNode) && Boolean(selectedNode.attachedTo)}
-                    on:change={setSelectedNodeChapter}
-                  >
-                    <option value="">Unassigned</option>
-                    {#each editingStory.chapters as chapter, index}
-                      <option value={chapter.id}>{index + 1}. {chapter.name}</option>
-                    {/each}
-                  </select>
-                </label>
-                {#if isCompanionNode(selectedNode) && selectedNode.attachedTo}
-                  <small>Companion nodes automatically follow their host node’s chapter.</small>
-                {:else}
-                  <small>Nodes added after this one inherit the same chapter automatically.</small>
-                {/if}
-              </section>
-            {/if}
-
-            {#if (selectedNode.type !== 'label'
-              && !nodeIsStart(selectedNode)
-              && !(isCompanionNode(selectedNode) && selectedNode.attachedTo !== undefined))
-              || routeFields(selectedNode).includes('next')}
-              <section class="route-settings-group">
-                <h3>Story route</h3>
-
-            {#if selectedNode.type !== 'label'
-              && !nodeIsStart(selectedNode)
-              && !(isCompanionNode(selectedNode) && selectedNode.attachedTo !== undefined)}
-              <div class="route-label">Previous node</div>
-              <div class="previous-route-list">
-                {#if incomingConnections(selectedNode).length === 0}
-                  <span class="missing">No incoming connection</span>
-                {:else}
-                  {#each incomingConnections(selectedNode) as connection}
-                    <div>
-                      <button class="route-node-link" type="button" on:click={() => selectConnectedNode(connection.node.id)}>
-                        {displayNodeName(connection.node)} · {routeFieldLabel(connection.node, connection.field)}
-                      </button>
-                      <button
-                        class="disconnect-route-button"
-                        type="button"
-                        aria-label={`Disconnect ${displayNodeName(connection.node)}`}
-                        on:click={() => clearIncomingRoute(connection.node, connection.field)}
-                      >Disconnect</button>
-                    </div>
-                  {/each}
-                {/if}
-              </div>
-              <button class="select-previous-button" type="button" on:click={startPreviousSelection}>
-                Select previous node
-              </button>
-            {/if}
-
-            {#if routeFields(selectedNode).includes('next')}
-              <div class="route-label">
-                {isCompanionNode(selectedNode) ? 'Legacy return node' : 'Next node'}
-              </div>
-              <div class="route-control">
-                <button
-                  class="route-node-link"
-                  class:missing={!selectedNode.next}
-                  type="button"
-                  disabled={!selectedNode.next}
-                  on:click={() => selectConnectedNode(selectedNode.next)}
-                >{routeLabel(selectedNode, 'next')}</button>
-                <button type="button" on:click={() => startLinkSelection('next', 'Next node')}>
-                  {isCompanionNode(selectedNode) ? 'Select legacy return' : 'Select next node'}
-                </button>
-                {#if selectedNode.next}
-                  <button class="disconnect-route-button" type="button" on:click={() => clearRoute(selectedNode, 'next')}>Disconnect next node</button>
-                {/if}
-              </div>
-            {/if}
-
-              </section>
-            {/if}
-
-            {#if isCompanionNode(selectedNode) && selectedNode.attachedTo !== undefined}
-              <div class="route-label">Attached to story node</div>
-              <div class="route-control">
-                <span class:missing={!selectedNode.attachedTo}>
-                  {attachedHostLabel(selectedNode)}
-                </span>
-                <button type="button" on:click={startAttachmentSelection}>Select host node</button>
-                {#if selectedNode.attachedTo}
-                  <button class="disconnect-route-button" type="button" on:click={() => {
-                    rememberForUndo();
-                    selectedNode.attachedTo = '';
-                    refreshStory();
-                  }}>Disconnect host node</button>
-                {/if}
-              </div>
-            {/if}
-
-            {#if selectedNode.type === 'note'}
-              <label for="note-text">Author note</label>
-              <textarea
-                id="note-text"
-                bind:value={selectedNode.text}
-                rows="10"
-                maxlength="5000"
-                placeholder="Record context or reminders for other authors."
-              ></textarea>
-              <p class="inspector-help">Notes only appear in the editor and never enter the terminal.</p>
-            {/if}
-
-            {#if selectedNode.type === 'label'}
-              <label for="label-text">Label title</label>
-              <input
-                id="label-text"
-                bind:value={selectedNode.text}
-                maxlength="60"
-                placeholder="Chapter or section label"
-              >
-              <p class="inspector-help">Labels organize the editor beside their host and never appear during play.</p>
-            {/if}
-
-            {#if selectedNode.type !== 'condition'
-              && selectedNode.type !== 'input'
-              && selectedNode.type !== 'clear-terminal'
-              && !(isCompanionNode(selectedNode) && selectedNode.attachedTo !== undefined)}
-              <label class="node-text-property" for="node-text">
-                {selectedNode.type === 'label' ? 'Label title' : 'Terminal text'}
-              </label>
-              <RichTextEditor
-                bind:value={selectedNode.text}
-                bind:formats={selectedNode.textFormats}
-                id="node-text"
-                rows={5}
-                maxlength={selectedNode.type === 'label' ? 60 : undefined}
-              />
-            {/if}
-
-            {#if selectedNode.type === 'input'}
-              <label for="input-prompt">Player prompt</label>
-              <RichTextEditor
-                bind:value={selectedNode.prompt}
-                bind:formats={selectedNode.promptFormats}
-                id="input-prompt"
-                rows={5}
-              />
-              <label class="choice-disabled-toggle">
-                <input type="checkbox" bind:checked={selectedNode.saveInput}>
-                Store this response for later nodes
-              </label>
-              {#if selectedNode.saveInput}
-                <label for="input-key">Saved input key</label>
-                <input
-                  id="input-key"
-                  bind:value={selectedNode.inputKey}
-                  placeholder="FAVORITE_COLOR"
-                >
-                <p class="inspector-help">
-                  This response is added to this cartridge’s input library until the story restarts.
-                </p>
-              {/if}
-              <label for="input-placeholder">Input placeholder</label>
-              <input id="input-placeholder" bind:value={selectedNode.placeholder} placeholder="Type your response…">
-              <label for="input-max-length">Maximum response length</label>
-              <input
-                id="input-max-length"
-                type="number"
-                min="1"
-                max="2000"
-                bind:value={selectedNode.maxLength}
-              >
-            {/if}
-
-            {#if storedInputNodes.length > 0
-              && !['condition', 'label', 'note', 'clear-terminal'].includes(selectedNode.type)}
-              <label for="stored-input-token">Insert a stored input value</label>
-              <select id="stored-input-token" value="" on:change={insertStoredInputToken}>
-                <option value="">Choose from this story’s input library…</option>
-                {#each storedInputNodes as inputNode}
-                  <option value={storedInputToken(inputNode.inputKey)}>
-                    {inputNode.inputKey} · {inputNode.prompt || inputNode.id}
-                  </option>
+            {#if inspectorTabs.length > 1}
+              <nav class="inspector-tabs" aria-label="Node properties">
+                {#each inspectorTabs as tab}
+                  <button type="button" aria-pressed={currentTab === tab.id} on:click={() => chooseInspectorTab(tab.id)}>
+                    {tab.label}
+                  </button>
                 {/each}
-              </select>
+              </nav>
             {/if}
 
-            {#if supportsSpeakerProperties(selectedNode)}
-              <div class="inspector-property-group">
-                <h3>{selectedNode.type === 'input' ? 'Question presentation' : 'Speaker and portrait'}</h3>
-                {#if selectedNode.type === 'input'}
-                  <p class="inspector-help">
-                    Controls who presents the question above the player’s input field.
-                  </p>
-                {:else}
-                  <p class="inspector-help">
-                    Choose a story character or provide a custom speaker identity for this node.
-                  </p>
+            <div class="inspector-body" class:with-preview={hasScript && inspectorExpanded}>
+              <div class="inspector-scroll-content">
+                {#if activeStoryMap === 'singleplayer' && ['checkpoint', 'conversation', 'vote'].includes(selectedNode.type)}
+                  <p class="inspector-warning">This is a multiplayer-only node. Replace it before playing this solo map.</p>
                 {/if}
-
-                <label for="node-speaker">
-                  {selectedNode.type === 'input' ? 'Prompt speaker' : 'Speaker'}
-                </label>
-                <select id="node-speaker" bind:value={selectedNode.characterId}>
-                  <option value="">Custom speaker</option>
-                  {#each speakerCharacters as character}
-                    <option value={character.id}>{character.name}</option>
-                  {/each}
-                </select>
-
-                {#if selectedNode.characterId}
-                  <label for="speaker-expression">Expression</label>
-                  <select id="speaker-expression" bind:value={selectedNode.expression}>
-                    <option value="normal">Normal</option>
-                    <option value="shocked">Shocked</option>
-                    <option value="angry">Angry</option>
-                    <option value="sad">Sad</option>
-                    <option value="happy">Happy</option>
-                    <option value="confused">Confused</option>
-                    <option value="dead">Dead</option>
-                  </select>
-                  {@const dialogueCharacter = $characterLibraryState.characters.find(
-                    (character) => character.id === selectedNode.characterId
-                  )}
-                  {#if dialogueCharacter && characterExpressionImage(dialogueCharacter, selectedNode.expression)}
-                    <div class="image-preview image-preview--portrait">
-                      <img
-                        src={characterExpressionImage(dialogueCharacter, selectedNode.expression)}
-                        alt={`${dialogueCharacter.name} ${selectedNode.expression ?? 'normal'} expression`}
-                        style:object-position={`${characterExpressionPosition(dialogueCharacter, selectedNode.expression).x}% ${characterExpressionPosition(dialogueCharacter, selectedNode.expression).y}%`}
-                      >
-                      <span>{dialogueCharacter.name} · {selectedNode.expression ?? 'normal'}</span>
-                    </div>
-                  {:else}
-                    <p class="inspector-help">This expression has no image yet. Add it in Characters.</p>
-                  {/if}
-                {:else}
-                  <label for="custom-speaker-name">
-                    {selectedNode.type === 'input' ? 'Custom prompt speaker name' : 'Custom speaker name'}
-                  </label>
-                  <input id="custom-speaker-name" bind:value={selectedNode.speaker}>
-                  <span class="inspector-label property-section-label">
-                    {selectedNode.type === 'input' ? 'Custom prompt speaker image' : 'Custom speaker image'}
-                  </span>
-                  {#if selectedNode.portrait}
-                    <div class="image-preview image-preview--portrait">
-                      <img src={selectedNode.portrait} alt={selectedNode.portraitAlt ?? ''}>
-                      <span>{selectedNode.portrait.split('/').at(-1)}</span>
-                    </div>
-                  {/if}
-                  <div class="inspector-action-stack">
-                    <button class="inspector-action-button" type="button" on:click={() => openImageLibrary('portrait')}>
-                      {selectedNode.type === 'input' ? 'Select prompt speaker image' : 'Select speaker image'}
-                    </button>
-                    {#if selectedNode.portrait}
-                      <button class="inspector-action-button inspector-action-button--danger" type="button" on:click={removeCustomSpeakerPortrait}>
-                        {selectedNode.type === 'input' ? 'Remove prompt speaker image' : 'Remove speaker image'}
+                {#key selectedNode.id}
+                  {#if currentTab === 'write'}
+                    {#if supportsSpeakerProperties(selectedNode)}
+                      <button class="script-speaker" type="button" aria-expanded={speakerOpen} on:click={() => speakerOpen = !speakerOpen}>
+                        {#if scriptPortrait}
+                          <img src={scriptPortrait} alt="" style:object-position="{scriptPosition.x}% {scriptPosition.y}%">
+                        {:else}
+                          <UserRound size={22} />
+                        {/if}
+                        <span>
+                          <strong>{scriptSpeaker || 'No speaker'}</strong>
+                          <small>{scriptCharacter ? selectedNode.expression || 'Normal' : 'Custom speaker'}</small>
+                        </span>
+                        <span class="speaker-action">{speakerOpen ? 'Done' : 'Change'}</span>
                       </button>
-                    {/if}
-                  </div>
-                  {#if selectedNode.portrait}
-                    <label for="custom-speaker-image-alt">
-                      {selectedNode.type === 'input' ? 'Prompt speaker image description' : 'Speaker image description'}
-                    </label>
-                    <input id="custom-speaker-image-alt" bind:value={selectedNode.portraitAlt} placeholder="Describe the speaker portrait">
-                  {/if}
-                {/if}
-              </div>
-            {/if}
+                      {#if speakerOpen}
+                        <div class="inspector-property-group speaker-fields">
+                          <label for="node-speaker">
+                            {selectedNode.type === 'input' ? 'Prompt speaker' : 'Speaker'}
+                          </label>
+                          <select id="node-speaker" bind:value={selectedNode.characterId}>
+                            <option value="">Custom speaker</option>
+                            {#each speakerCharacters as character}
+                              <option value={character.id}>{character.name}</option>
+                            {/each}
+                          </select>
 
-            {#if selectedNode.type === 'dialogue'}
-              <label for="dialogue-continue-label">Continue button text</label>
-              <input
-                id="dialogue-continue-label"
-                bind:value={selectedNode.continueLabel}
-                maxlength="60"
-                placeholder="Continue"
-              >
-              <label class="choice-disabled-toggle">
-                <input type="checkbox" bind:checked={selectedNode.timed}>
-                Timed dialogue — disable Continue and advance automatically
-              </label>
-              {#if selectedNode.timed}
-                <label for="dialogue-duration">Automatic wait in milliseconds</label>
-                <input
-                  id="dialogue-duration"
-                  type="number"
-                  min="100"
-                  step="100"
-                  bind:value={selectedNode.durationMs}
-                >
-                <label class="choice-disabled-toggle">
-                  <input type="checkbox" bind:checked={selectedNode.showCountdown}>
-                  Show countdown text to the player
-                </label>
-              {/if}
-            {/if}
-
-            {#if selectedNode.type === 'dice-check'}
-              <div class="field-grid">
-                <div>
-                  <label for="dice-type">Die</label>
-                  <select id="dice-type" bind:value={selectedNode.die}>
-                    {#each [4, 6, 8, 10, 12, 20] as die}
-                      <option value={die}>D{die}</option>
-                    {/each}
-                  </select>
-                </div>
-                <div>
-                  <label for="dice-stat">Stat</label>
-                  <select id="dice-stat" bind:value={selectedNode.stat}>
-                    {#each characterStats as stat}
-                      <option value={stat}>{stat[0].toUpperCase() + stat.slice(1)}</option>
-                    {/each}
-                  </select>
-                </div>
-                <div>
-                  <label for="dice-target">Target</label>
-                  <input id="dice-target" type="number" bind:value={selectedNode.threshold}>
-                </div>
-              </div>
-              {#if activeStoryMap === 'multiplayer'}
-                <label class="choice-disabled-toggle">
-                  <input
-                    type="checkbox"
-                    bind:checked={selectedNode.spectatorRoll}
-                    disabled={!selectedNode.spectatorRoll
-                      && !['p1', 'p2'].includes(selectedNode.audience ?? 'both')}
-                  >
-                  Let the other player spectate this roll
-                </label>
-                <p class="inspector-help">
-                  Put this Dice node in the rolling player’s lane, then route a Shared Vote option into it.
-                  Both players enter the dice terminal, but only the selected player can roll or close it.
-                </p>
-              {/if}
-              <div class="route-label">Success node</div>
-              <div class="route-control">
-                <button class="route-node-link" type="button" disabled={!selectedNode.success} on:click={() => selectConnectedNode(selectedNode.success)}>{routeLabel(selectedNode, 'success')}</button>
-                <button type="button" on:click={() => startLinkSelection('success', 'Success node')}>Select node</button>
-                {#if selectedNode.success}
-                  <button class="disconnect-route-button" type="button" on:click={() => clearRoute(selectedNode, 'success')}>Disconnect success node</button>
-                {/if}
-              </div>
-              <div class="route-label">Failure node</div>
-              <div class="route-control">
-                <button class="route-node-link" type="button" disabled={!selectedNode.failure} on:click={() => selectConnectedNode(selectedNode.failure)}>{routeLabel(selectedNode, 'failure')}</button>
-                <button type="button" on:click={() => startLinkSelection('failure', 'Failure node')}>Select node</button>
-                {#if selectedNode.failure}
-                  <button class="disconnect-route-button" type="button" on:click={() => clearRoute(selectedNode, 'failure')}>Disconnect failure node</button>
-                {/if}
-              </div>
-            {/if}
-
-            {#if selectedNode.type === 'checkpoint'}
-              <label for="checkpoint-id">Checkpoint key</label>
-              <input id="checkpoint-id" bind:value={selectedNode.checkpointId}>
-            {/if}
-
-            {#if selectedNode.type === 'conversation'}
-              <label for="first-speaker">First speaker</label>
-              <select id="first-speaker" bind:value={selectedNode.firstPlayer}>
-                <option value="random">Random</option>
-                <option value="p1">Player 1</option>
-                <option value="p2">Player 2</option>
-              </select>
-              <div class="field-grid">
-                <div>
-                  <label for="p1-messages">Player 1 turns</label>
-                  <input
-                    id="p1-messages"
-                    type="number"
-                    min="0"
-                    value={selectedNode.messagesPerPlayer.p1}
-                    on:change={(event) => updateConversationCount('p1', Number(event.currentTarget.value))}
-                  >
-                </div>
-                <div>
-                  <label for="p2-messages">Player 2 turns</label>
-                  <input
-                    id="p2-messages"
-                    type="number"
-                    min="0"
-                    value={selectedNode.messagesPerPlayer.p2}
-                    on:change={(event) => updateConversationCount('p2', Number(event.currentTarget.value))}
-                  >
-                </div>
-              </div>
-            {/if}
-
-            {#if ['input', 'conversation'].includes(selectedNode.type)}
-              <div class:inspector-property-group={selectedNode.type === 'input'}>
-                {#if selectedNode.type === 'input'}
-                  <h3>Player response presentation</h3>
-                  <p class="inspector-help">
-                    Controls how the player’s submitted answer appears beneath the question.
-                  </p>
-                {/if}
-
-                <label class="choice-disabled-toggle">
-                  <input type="checkbox" bind:checked={selectedNode.showPlayerPortrait}>
-                  Show the speaking player’s character portrait
-                </label>
-                {#if selectedNode.showPlayerPortrait}
-                  <label for="player-message-expression">Player portrait expression</label>
-                  <select id="player-message-expression" bind:value={selectedNode.playerExpression}>
-                    <option value="normal">Normal</option>
-                    <option value="shocked">Shocked</option>
-                    <option value="angry">Angry</option>
-                    <option value="sad">Sad</option>
-                    <option value="happy">Happy</option>
-                    <option value="confused">Confused</option>
-                    <option value="dead">Dead</option>
-                  </select>
-
-                  {#if selectedNode.type === 'input'}
-                    <div class="player-portrait-previews" aria-label="Player response portrait previews">
-                      {#each playerPortraitPreviews as preview}
-                        <div class="player-portrait-preview">
-                          <strong>{preview.roleLabel}</strong>
-                          {#if preview.character && characterExpressionImage(preview.character, selectedNode.playerExpression)}
-                            <img
-                              src={characterExpressionImage(preview.character, selectedNode.playerExpression)}
-                              alt={`${preview.character.name} ${selectedNode.playerExpression ?? 'normal'} expression`}
-                              style:object-position={`${characterExpressionPosition(preview.character, selectedNode.playerExpression).x}% ${characterExpressionPosition(preview.character, selectedNode.playerExpression).y}%`}
-                            >
-                            <span>{preview.character.name} · {selectedNode.playerExpression ?? 'normal'}</span>
+                          {#if selectedNode.characterId}
+                            <label for="speaker-expression">Expression</label>
+                            <select id="speaker-expression" bind:value={selectedNode.expression}>
+                              <option value="normal">Normal</option>
+                              <option value="shocked">Shocked</option>
+                              <option value="angry">Angry</option>
+                              <option value="sad">Sad</option>
+                              <option value="happy">Happy</option>
+                              <option value="confused">Confused</option>
+                              <option value="dead">Dead</option>
+                            </select>
+                            {@const dialogueCharacter = $characterLibraryState.characters.find(
+                              (character) => character.id === selectedNode.characterId
+                            )}
+                            {#if dialogueCharacter && characterExpressionImage(dialogueCharacter, selectedNode.expression)}
+                              <div class="image-preview image-preview--portrait">
+                                <img
+                                  src={characterExpressionImage(dialogueCharacter, selectedNode.expression)}
+                                  alt={`${dialogueCharacter.name} ${selectedNode.expression ?? 'normal'} expression`}
+                                  style:object-position={`${characterExpressionPosition(dialogueCharacter, selectedNode.expression).x}% ${characterExpressionPosition(dialogueCharacter, selectedNode.expression).y}%`}
+                                >
+                                <span>{dialogueCharacter.name} · {selectedNode.expression ?? 'normal'}</span>
+                              </div>
+                            {:else}
+                              <p class="inspector-help">This expression has no image yet. Add it in Characters.</p>
+                            {/if}
                           {:else}
-                            <span>No configured portrait</span>
+                            <label for="custom-speaker-name">
+                              {selectedNode.type === 'input' ? 'Custom prompt speaker name' : 'Custom speaker name'}
+                            </label>
+                            <input id="custom-speaker-name" bind:value={selectedNode.speaker}>
+                            <span class="inspector-label property-section-label">
+                              {selectedNode.type === 'input' ? 'Custom prompt speaker image' : 'Custom speaker image'}
+                            </span>
+                            {#if selectedNode.portrait}
+                              <div class="image-preview image-preview--portrait">
+                                <img src={selectedNode.portrait} alt={selectedNode.portraitAlt ?? ''}>
+                                <span>{selectedNode.portrait.split('/').at(-1)}</span>
+                              </div>
+                            {/if}
+                            <div class="inspector-action-stack">
+                              <button class="inspector-action-button" type="button" on:click={() => openImageLibrary('portrait')}>
+                                {selectedNode.type === 'input' ? 'Select prompt speaker image' : 'Select speaker image'}
+                              </button>
+                              {#if selectedNode.portrait}
+                                <button class="inspector-action-button inspector-action-button--danger" type="button" on:click={removeCustomSpeakerPortrait}>
+                                  {selectedNode.type === 'input' ? 'Remove prompt speaker image' : 'Remove speaker image'}
+                                </button>
+                              {/if}
+                            </div>
+                            {#if selectedNode.portrait}
+                              <label for="custom-speaker-image-alt">
+                                {selectedNode.type === 'input' ? 'Prompt speaker image description' : 'Speaker image description'}
+                              </label>
+                              <input id="custom-speaker-image-alt" bind:value={selectedNode.portraitAlt} placeholder="Describe the speaker portrait">
+                            {/if}
                           {/if}
                         </div>
-                      {/each}
-                    </div>
-                  {/if}
+                      {/if}
+                    {/if}
 
-                  <p class="inspector-help">
-                    Each response uses the speaking player’s current story character. A Change Character node can replace the previewed character during play.
-                  </p>
-                {/if}
-              </div>
-            {/if}
-
-            {#if ['choice', 'vote'].includes(selectedNode.type)}
-              {#if selectedNode.type === 'choice'}
-                <fieldset class="decision-severity">
-                  <legend>Decision severity</legend>
-                  <p>Remember the selected option so later conditions can reference it.</p>
-                  {#each ['none', 'minor', 'major'] as severity}
-                    <label>
-                      <input type="radio" name={`decision-severity-${selectedNode.id}`} value={severity} bind:group={selectedNode.decisionSeverity}>
-                      {severity[0].toUpperCase() + severity.slice(1)}
-                    </label>
-                  {/each}
-                </fieldset>
-              {/if}
-              {#if selectedNode.type === 'choice'}
-                <label class="choice-disabled-toggle">
-                  <input type="checkbox" bind:checked={selectedNode.timed}>
-                  Timed choice
-                </label>
-              {/if}
-              {#if selectedNode.type === 'choice' && selectedNode.timed}
-                <label for="choice-duration">Timer in milliseconds</label>
-                <input id="choice-duration" type="number" min="0" bind:value={selectedNode.durationMs}>
-                <label class="choice-disabled-toggle">
-                  <input type="checkbox" bind:checked={selectedNode.showCountdown}>
-                  Show countdown text to the player
-                </label>
-              {/if}
-              <label for="choice-count">Number of buttons</label>
-              <input
-                id="choice-count"
-                type="number"
-                min="2"
-                max="5"
-                value={selectedNode.choices?.length ?? 2}
-                on:input={setChoiceCount}
-              >
-              <p class="inspector-help">
-                Add between two and five buttons. Disabled buttons remain visible but cannot be selected.
-              </p>
-              {#if selectedNode.type === 'choice' && selectedNode.timed}
-                <label for="fallback-choice">Automatic fallback</label>
-                <select id="fallback-choice" bind:value={selectedNode.fallbackChoiceId}>
-                  {#each enabledNodeChoices(selectedNode) as choice}
-                    <option value={choice.id}>{choice.label || choice.id}</option>
-                  {/each}
-                </select>
-              {/if}
-              <div class="choice-editor">
-                <div class="choice-heading">
-                  <h3>Options</h3>
-                  <button
-                    type="button"
-                    disabled={(selectedNode.choices?.length ?? 0) >= 5}
-                    on:click={addChoice}
-                  >+ {nextChoiceLabel()}</button>
-                </div>
-                {#each selectedNode.choices ?? [] as choice, index}
-                  <div class="choice-row">
-                    <div class="choice-row-heading">
-                      <strong>OPTION {index + 1}</strong>
-                      <button
-                        type="button"
-                        aria-label={`Remove option ${index + 1}`}
-                        disabled={(selectedNode.choices?.length ?? 0) <= 2}
-                        on:click={() => removeChoice(index)}
-                      >× Remove</button>
-                    </div>
-                    <label>
-                      <span>Internal option ID</span>
-                      <input bind:value={choice.id} placeholder="option-id">
-                    </label>
-                    <label>
-                      <span>Button text</span>
-                      <input bind:value={choice.label} placeholder="Player-facing label">
-                    </label>
-                    <label class="choice-disabled-toggle">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(choice.disabled)}
-                        on:change={(event) => setChoiceDisabled(index, event.currentTarget.checked)}
-                      >
-                      Disabled
-                    </label>
-                    <label class="choice-disabled-toggle">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(choice.condition)}
-                        on:change={(event) => setChoiceCondition(index, event.currentTarget.checked)}
-                      >
-                      Require campaign state
-                    </label>
-                    {#if choice.condition}
-                      <div class="choice-condition-editor">
-                        <select
-                          aria-label="Requirement type"
-                          value={choice.condition.type.startsWith('relationship-') ? 'relationship-at-least' : choice.condition.type}
-                          on:change={(event) => setChoiceConditionType(index, event)}
-                        >
-                          <option value="has-item">Has item</option>
-                          <option value="flag-equals">Flag equals</option>
-                          <option value="stat-at-least">Stat at least</option>
-                          <option value="relationship-at-least">Relationship</option>
-                          <option value="decision-made">Remembered decision</option>
-                        </select>
-                        {#if choice.condition.type === 'decision-made'}
-                          <select aria-label="Remembered decision" bind:value={choice.condition.key}>
-                            <option value="">Choose a remembered option</option>
-                            {#each rememberedChoiceOptions as rememberedChoice}
-                              <option value={rememberedChoice.key}>{rememberedChoice.label}</option>
-                            {/each}
-                          </select>
-                        {:else if choice.condition.type === 'has-item'}
-                          <select aria-label="Required item" bind:value={choice.condition.key}>
-                            <option value="">Choose a story item</option>
-                            {#each knownStoryItems as item}
-                              <option value={item}>{item}</option>
-                            {/each}
-                          </select>
-                        {:else if choice.condition.type === 'flag-equals'}
-                          <select
-                            aria-label="Required story flag"
-                            value={choice.condition.key}
-                            on:change={(event) => setChoiceConditionFlag(index, event)}
-                          >
-                            <option value="">Choose a story flag</option>
-                            {#each knownStoryFlags as flag}
-                              <option value={flag}>{flag}</option>
-                            {/each}
-                          </select>
-                        {:else if choice.condition.type === 'stat-at-least'}
-                          <select aria-label="Required player stat" bind:value={choice.condition.key}>
-                            {#each characterStats as stat}
-                              <option value={stat}>{stat}</option>
-                            {/each}
-                          </select>
-                        {:else if choice.condition.type.startsWith('relationship-')}
-                          <select aria-label="Relationship target" bind:value={choice.condition.key}>
-                            <option value="">Choose a configured relationship</option>
-                            {#each relationshipsForNode(selectedNode) as relationship}
-                              <option value={relationship.id}>{relationshipTargetName(relationship.id)}</option>
-                            {/each}
-                          </select>
-                          <select aria-label="Relationship comparison" bind:value={choice.condition.type}>
-                            <option value="relationship-at-least">Is at least</option>
-                            <option value="relationship-at-most">Is at most</option>
-                          </select>
+                    {#if selectedNode.type === 'image'}
+                      <button class="script-image" type="button" on:click={() => chooseInspectorTab('settings')}>
+                        {#if selectedNode.src}
+                          <img src={selectedNode.src} alt="" style:object-position="{selectedNode.imagePositionX ?? 50}% {selectedNode.imagePositionY ?? 50}%">
                         {/if}
-                        {#if choice.condition.type === 'flag-equals'}
-                          <select aria-label="Required flag value" bind:value={choice.condition.value}>
-                            <option value="">Choose a value set by this story</option>
-                            {#each storyFlagValues(choice.condition.key) as flagValue}
-                              <option value={flagValue}>{flagValue}</option>
-                            {/each}
-                          </select>
-                        {:else if choice.condition.type === 'stat-at-least'}
-                          <input
-                            type="number"
-                            aria-label="Required stat value"
-                            bind:value={choice.condition.value}
-                          >
-                        {:else if choice.condition.type.startsWith('relationship-')}
-                          <select aria-label="Required relationship level" bind:value={choice.condition.value}>
-                            {#each relationshipLevelOptions as level}
-                              <option value={level.value}>{level.label} ({level.value > 0 ? '+' : ''}{level.value})</option>
-                            {/each}
-                          </select>
+                        {selectedNode.src ? 'Change image' : 'Choose image'}
+                      </button>
+                    {/if}
+
+                    {#if selectedNode.type === 'input'}
+                      <RichTextEditor
+                        bind:value={selectedNode.prompt}
+                        bind:formats={selectedNode.promptFormats}
+                        id="input-prompt"
+                        label="Player prompt"
+                        rows={inspectorExpanded ? 8 : 4}
+                      />
+                    {:else}
+                      <RichTextEditor
+                        bind:value={selectedNode.text}
+                        bind:formats={selectedNode.textFormats}
+                        id="node-text"
+                        rows={inspectorExpanded ? 8 : 4}
+                      >
+                        <ScriptButtons bind:node={selectedNode} />
+                      </RichTextEditor>
+                    {/if}
+
+                    {#if storedInputNodes.length > 0}
+                      <label for="stored-input-token">Insert a stored input value</label>
+                      <select id="stored-input-token" value="" on:change={insertStoredInputToken}>
+                        <option value="">Choose from this story’s input library…</option>
+                        {#each storedInputNodes as inputNode}
+                          <option value={storedInputToken(inputNode.inputKey)}>
+                            {inputNode.inputKey} · {inputNode.prompt || inputNode.id}
+                          </option>
+                        {/each}
+                      </select>
+                    {/if}
+                  {:else if currentTab === 'routes'}
+                    {#if selectedNode.type === 'clear-terminal'}
+                      <p class="inspector-help">Clears this player’s terminal, then follows the next route automatically.</p>
+                    {/if}
+                    {#if selectedNode.type !== 'label'
+                      && !nodeIsStart(selectedNode)
+                      && !(isCompanionNode(selectedNode) && selectedNode.attachedTo !== undefined)}
+                      <div class="route-label">Previous node</div>
+                      <div class="previous-route-list">
+                        {#if incomingConnections(selectedNode).length === 0}
+                          <span class="missing">No incoming connection</span>
+                        {:else}
+                          {#each incomingConnections(selectedNode) as connection}
+                            <div>
+                              <button class="route-node-link" type="button" on:click={() => selectConnectedNode(connection.node.id)}>
+                                {displayNodeName(connection.node)} · {routeFieldLabel(connection.node, connection.field)}
+                              </button>
+                              <button
+                                class="disconnect-route-button"
+                                type="button"
+                                aria-label={`Disconnect ${displayNodeName(connection.node)}`}
+                                on:click={() => clearIncomingRoute(connection.node, connection.field)}
+                              >Disconnect</button>
+                            </div>
+                          {/each}
+                        {/if}
+                      </div>
+                      <button class="select-previous-button" type="button" on:click={startPreviousSelection}>
+                        Select previous node
+                      </button>
+                    {/if}
+                    {#if isCompanionNode(selectedNode) && selectedNode.attachedTo !== undefined}
+                      <div class="route-label">Attached to story node</div>
+                      <div class="route-control">
+                        <span class:missing={!selectedNode.attachedTo}>
+                          {attachedHostLabel(selectedNode)}
+                        </span>
+                        <button type="button" on:click={startAttachmentSelection}>Select host node</button>
+                        {#if selectedNode.attachedTo}
+                          <button class="disconnect-route-button" type="button" on:click={() => {
+                            rememberForUndo();
+                            selectedNode.attachedTo = '';
+                            refreshStory();
+                          }}>Disconnect host node</button>
                         {/if}
                       </div>
                     {/if}
-                    <div class="choice-route">
-                      <span>Destination</span>
-                      <button class="route-node-link" type="button" disabled={!choice.next} on:click={() => selectConnectedNode(choice.next)}>{routeLabel(selectedNode, `choices.${index}.next`)}</button>
-                      <button type="button" on:click={() => startLinkSelection(`choices.${index}.next`, `Option ${index + 1}`)}>Select</button>
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            {/if}
 
-            {#if selectedNode.type === 'change-character'}
-              <label class="choice-disabled-toggle">
-                <input type="checkbox" bind:checked={selectedNode.resetToDefault}>
-                Reset to the player’s default main character
-              </label>
-              {#if !selectedNode.resetToDefault}
-                <label for="changed-character-id">Assume character identity</label>
-                <select id="changed-character-id" bind:value={selectedNode.characterId}>
-                  <option value="">Choose a character</option>
-                  {#each playableCharacters as character}
-                    <option value={character.id}>{character.name}</option>
-                  {/each}
-                </select>
-              {/if}
-              <p class="inspector-help">
-                The current player uses this character’s name, wallet, and stats until another Change Character node or a story restart.
-              </p>
-            {/if}
-
-            {#if selectedNode.type === 'screen-effect'}
-              <label for="screen-effect-type">Terminal effect</label>
-              <select id="screen-effect-type" value={selectedNode.screenEffect} on:change={setScreenEffectType}>
-                <option value="color">Terminal color</option>
-                <option value="shake">Screen shake</option>
-                <option value="blink">Terminal blink</option>
-                <option value="mirror">Mirror terminal</option>
-                <option value="spin">Spin terminal</option>
-                <option value="glow">Pulse glow</option>
-                <option value="scan">Scanner bar</option>
-              </select>
-              {#if selectedNode.screenEffect === 'color'}
-                <div class="color-property-control">
-                  <label class="image-color-control" for="terminal-color">
-                    <span>Terminal color</span>
-                    <input id="terminal-color" type="color" bind:value={selectedNode.effectColor}>
-                  </label>
-                  <button type="button" on:click={() => copyPropertyColor('terminal-color', selectedNode.effectColor)}>
-                    {copiedColorKey === 'terminal-color' ? 'Copied' : `Copy ${selectedNode.effectColor?.toUpperCase()}`}
-                  </button>
-                </div>
-                <p class="inspector-help">
-                  Sets the terminal border, header accents, controls, and surrounding outline while the attached scene is active.
-                </p>
-              {:else if selectedNode.screenEffect === 'mirror'}
-                <label for="mirror-axis">Mirror axis</label>
-                <select id="mirror-axis" bind:value={selectedNode.mirrorAxis}>
-                  <option value="horizontal">Read backwards</option>
-                  <option value="vertical">Flip upside down</option>
-                  <option value="both">Flip both axes</option>
-                </select>
-              {/if}
-              {#if selectedNode.screenEffect === 'spin'}
-                <label for="spin-direction">Spin direction</label>
-                <select id="spin-direction" bind:value={selectedNode.spinDirection}>
-                  <option value="clockwise">Clockwise</option>
-                  <option value="counterclockwise">Counterclockwise</option>
-                </select>
-              {/if}
-              {#if ['glow', 'scan'].includes(selectedNode.screenEffect)}
-                <div class="color-property-control">
-                  <label class="image-color-control" for="screen-effect-color">
-                    <span>Effect color</span>
-                    <input id="screen-effect-color" type="color" bind:value={selectedNode.effectColor}>
-                  </label>
-                  <button type="button" on:click={() => copyPropertyColor('screen-effect-color', selectedNode.effectColor)}>
-                    {copiedColorKey === 'screen-effect-color' ? 'Copied' : `Copy ${selectedNode.effectColor?.toUpperCase()}`}
-                  </button>
-                </div>
-              {/if}
-              {#if selectedNode.screenEffect === 'glow'}
-                <label for="glow-target">Glow placement</label>
-                <select id="glow-target" bind:value={selectedNode.glowTarget}>
-                  <option value="inner">Inner — terminal screen</option>
-                  <option value="outer">Outer — behind the full terminal</option>
-                  <option value="both">Both inner and outer</option>
-                </select>
-              {/if}
-              {#if selectedNode.screenEffect === 'scan'}
-                <label for="scan-direction">Scan direction</label>
-                <select id="scan-direction" bind:value={selectedNode.scanDirection}>
-                  <option value="left-to-right">Left to right</option>
-                  <option value="right-to-left">Right to left</option>
-                  <option value="top-to-bottom">Top to bottom</option>
-                  <option value="bottom-to-top">Bottom to top</option>
-                </select>
-              {/if}
-              {#if selectedNode.screenEffect !== 'color'}
-                <div class="field-grid">
-                  <div>
-                    <label for="screen-effect-duration">Speed in seconds</label>
-                    <input
-                      id="screen-effect-duration"
-                      type="number"
-                      min="0.1"
-                      max="20"
-                      step="0.1"
-                      bind:value={selectedNode.effectDurationSeconds}
-                    >
-                  </div>
-                  <div class:field-disabled={Boolean(selectedNode.effectLoop)}>
-                    <label for="screen-effect-iterations">Trigger / spin count</label>
-                    <input
-                      id="screen-effect-iterations"
-                      type="number"
-                      min="1"
-                      max="20"
-                      step="1"
-                      disabled={Boolean(selectedNode.effectLoop)}
-                      bind:value={selectedNode.effectIterations}
-                    >
-                    {#if selectedNode.effectLoop}
-                      <small>Unavailable while this effect loops infinitely.</small>
+                    {#each allRouteFields(selectedNode) as field}
+                      {@const destination = getRouteValue(selectedNode, field)}
+                      {@const title = inspectorRouteTitle(selectedNode, field)}
+                      <div class="route-label">{title}</div>
+                      <div class="route-control">
+                        {#if destination}
+                          <button class="route-node-link" type="button" on:click={() => selectConnectedNode(destination)}>
+                            {routeLabel(selectedNode, field)}
+                          </button>
+                        {/if}
+                        <button type="button" on:click={() => startLinkSelection(field, title)}>
+                          {destination ? 'Change' : 'Select'} {field === 'next' ? 'next node' : 'destination'}
+                        </button>
+                        {#if destination}
+                          <button class="disconnect-route-button" type="button" on:click={() => clearRoute(selectedNode, field)}>Disconnect</button>
+                        {/if}
+                      </div>
+                    {/each}
+                    {#if editingStory.chapters.length > 0}
+                      <section class="inspector-property-group chapter-property-group">
+                        <h3>Chapter</h3>
+                        <label>
+                          <span>Chapter assignment</span>
+                          <select
+                            value={selectedNode.chapterId ?? ''}
+                            disabled={isCompanionNode(selectedNode) && Boolean(selectedNode.attachedTo)}
+                            on:change={setSelectedNodeChapter}
+                          >
+                            <option value="">Unassigned</option>
+                            {#each editingStory.chapters as chapter, index}
+                              <option value={chapter.id}>{index + 1}. {chapter.name}</option>
+                            {/each}
+                          </select>
+                        </label>
+                        {#if isCompanionNode(selectedNode) && selectedNode.attachedTo}
+                          <small>Companion nodes automatically follow their host node’s chapter.</small>
+                        {:else}
+                          <small>Nodes added after this one inherit the same chapter automatically.</small>
+                        {/if}
+                      </section>
                     {/if}
-                  </div>
-                </div>
-                <label class="choice-disabled-toggle">
-                  <input type="checkbox" bind:checked={selectedNode.effectLoop}>
-                  Loop until the story moves to the next node
-                </label>
-                <p class="inspector-help">
-                  Different terminal effects attached to the same host stack together. The same effect type can only be attached once.
-                </p>
-              {/if}
-            {/if}
-
-            {#if selectedNode.type === 'item-effect'}
-              <label for="item-operation">Item action</label>
-              <select
-                id="item-operation"
-                value={selectedNode.effects[0].type}
-                on:change={setItemOperation}
-              >
-                <option value="add-item">Give item</option>
-                <option value="remove-item">Remove item</option>
-              </select>
-
-              {#if selectedNode.effects[0].type === 'add-item'}
-                <label for="item-name">Item name</label>
-                <input id="item-name" bind:value={selectedNode.effects[0].key} placeholder="Map of Vespas">
-
-                <span class="inspector-label">Item image</span>
-                {#if selectedNode.effects[0].image}
-                  <div class="image-preview">
-                    <img src={selectedNode.effects[0].image} alt="">
-                    <span>{selectedNode.effects[0].image.split('/').at(-1)}</span>
-                  </div>
-                  <button type="button" on:click={() => {
-                    selectedNode.effects[0].image = '';
-                    refreshStory();
-                  }}>Remove item image</button>
-                {/if}
-                <button type="button" on:click={() => openImageLibrary('item')}>
-                  {selectedNode.effects[0].image ? 'Change item image' : 'Select item image'}
-                </button>
-                <p class="inspector-help">
-                  Optional. Players can expand this artwork by selecting the item in their Bag.
-                </p>
-              {:else}
-                <label for="item-to-remove">Item to remove</label>
-                <input
-                  id="item-to-remove"
-                  list="known-story-items"
-                  bind:value={selectedNode.effects[0].key}
-                  placeholder="Map of Vespas"
-                >
-                <datalist id="known-story-items">
-                  {#each knownStoryItems as item}
-                    <option value={item}></option>
-                  {/each}
-                </datalist>
-                <p class="inspector-help">Use the exact player-facing item name that was given earlier.</p>
-              {/if}
-
-              <label for="item-announcement">Terminal announcement</label>
-              <input
-                id="item-announcement"
-                bind:value={selectedNode.announcementTemplate}
-                placeholder="Acquired item: <ITEM>."
-              >
-              <p class="inspector-help">
-                Use &lt;ITEM&gt; wherever the item name should appear. If omitted, the item name is appended.
-              </p>
-              <div class="effect-preview">
-                <span>WHEN TRIGGERED</span>
-                <strong>{itemAnnouncementPreview(selectedNode)}</strong>
-                <p>
-                  {selectedNode.effects[0].type === 'add-item'
-                    ? `You can later check this with Player has item → ${selectedNode.effects[0].key || 'Item name'}.`
-                    : `Remove ${selectedNode.effects[0].key || 'the named item'} from the player’s Bag.`}
-                </p>
-              </div>
-            {/if}
-
-            {#if selectedNode.type === 'story-flag'}
-              <label for="flag-id">Flag ID</label>
-              <input id="flag-id" bind:value={selectedNode.effects[0].key} placeholder="has_gone_to_shop">
-
-              <label for="flag-value">Set value to</label>
-              <input id="flag-value" bind:value={selectedNode.effects[0].value} placeholder="true">
-              <p class="inspector-help">
-                Example: has_gone_to_shop → true. A Condition node can compare this exact ID and value later.
-              </p>
-
-              {#if storedInputNodes.length > 0}
-                <label for="flag-input-value">Use a stored input value</label>
-                <select id="flag-input-value" value="" on:change={setEffectStoredInput}>
-                  <option value="">Choose from this story’s input library…</option>
-                  {#each storedInputNodes as inputNode}
-                    <option value={storedInputToken(inputNode.inputKey)}>
-                      {inputNode.inputKey} · {inputNode.prompt || inputNode.id}
-                    </option>
-                  {/each}
-                </select>
-              {/if}
-
-              <div class="effect-preview">
-                <span>WHEN TRIGGERED</span>
-                <strong>{selectedNode.effects[0].key || 'flag_id'} → {selectedNode.effects[0].value || 'value'}</strong>
-              </div>
-            {/if}
-
-            {#if selectedNode.type === 'player-state'}
-              <label for="player-state-operation">Player change</label>
-              <select
-                id="player-state-operation"
-                value={selectedNode.effects[0].type}
-                on:change={setPlayerStateOperation}
-              >
-                <option value="adjust-stat">Adjust stat</option>
-                <option value="set-player-name">Set player name</option>
-                <option value="discover-character">Discover character</option>
-                <option value="adjust-relationship">Adjust relationship</option>
-                {#if activeStoryMap === 'multiplayer'}
-                  <option value="install-mod">Install multiplayer neuro mod</option>
-                  <option value="remove-mod">Remove multiplayer neuro mod</option>
-                {/if}
-              </select>
-
-              {#if selectedNode.effects[0].type === 'adjust-stat'}
-                <label for="player-stat">Stat</label>
-                <select id="player-stat" bind:value={selectedNode.effects[0].key}>
-                  {#each characterStats as stat}
-                    <option value={stat}>{stat}</option>
-                  {/each}
-                </select>
-
-                <label for="player-stat-amount">Amount to add</label>
-                <input id="player-stat-amount" type="number" step="1" bind:value={selectedNode.effects[0].value}>
-                <p class="inspector-help">Use a negative number to subtract from the stat.</p>
-              {:else if selectedNode.effects[0].type === 'set-player-name'}
-                <label for="new-player-name">New player name</label>
-                <input id="new-player-name" bind:value={selectedNode.effects[0].value} placeholder="New name">
-                <p class="inspector-help">
-                  This sets a custom name for the current cartridge session. It never renames the reusable character.
-                </p>
-
-                {#if storedInputNodes.length > 0}
-                  <label for="player-name-input">Use a stored input value</label>
-                  <select id="player-name-input" value="" on:change={setEffectStoredInput}>
-                    <option value="">Choose from this story’s input library…</option>
-                    {#each storedInputNodes as inputNode}
-                      <option value={storedInputToken(inputNode.inputKey)}>
-                        {inputNode.inputKey} · {inputNode.prompt || inputNode.id}
-                      </option>
-                    {/each}
-                  </select>
-                {/if}
-              {:else if selectedNode.effects[0].type === 'discover-character'}
-                <label for="discovered-character">Character</label>
-                <select id="discovered-character" bind:value={selectedNode.effects[0].key}>
-                  <option value="">Choose a playable character or NPC</option>
-                  {#each speakerCharacters as character}
-                    <option value={character.id}>{character.name}</option>
-                  {/each}
-                </select>
-              {:else if selectedNode.effects[0].type === 'adjust-relationship'}
-                <label for="relationship-id">With</label>
-                <select id="relationship-id" bind:value={selectedNode.effects[0].key}>
-                  <option value="">Choose a configured relationship</option>
-                  {#each relationshipsForNode(selectedNode) as relationship}
-                    <option value={relationship.id}>{relationshipTargetName(relationship.id)}</option>
-                  {/each}
-                </select>
-
-                <label for="relationship-amount">Amount to add</label>
-                <input id="relationship-amount" type="number" step="1" bind:value={selectedNode.effects[0].value}>
-                <div class="relationship-amount-buttons" aria-label="Relationship amount shortcuts">
-                  {#each [-2, -1, 1, 2] as amount}
-                    <button type="button" on:click={() => {
-                      selectedNode.effects[0].value = amount;
-                      refreshStory();
-                    }}>{amount > 0 ? '+' : ''}{amount}</button>
-                  {/each}
-                </div>
-
-                <label for="relationship-message">Player message</label>
-                <input
-                  id="relationship-message"
-                  bind:value={selectedNode.playerMessage}
-                  placeholder="Ajax appreciated your honesty."
-                >
-                {#if relationshipsForNode(selectedNode).length === 0}
-                  <p class="inspector-help">
-                    Configure this player’s relationship in Settings first. Shared nodes only list relationships configured for both players.
-                  </p>
-                {:else}
-                  {@const relationshipDefinition = relationshipsForNode(selectedNode).find(
-                    (relationship) => relationship.id === selectedNode.effects[0].key
-                  )}
-                  <div class="effect-preview">
-                    <span>WHEN TRIGGERED</span>
-                    <strong>
-                      The current player’s relationship with
-                      {relationshipTargetName(String(selectedNode.effects[0].key || ''))}
-                      {Number(selectedNode.effects[0].value ?? 0) < 0 ? 'decreases' : 'increases'} by
-                      {Math.abs(Number(selectedNode.effects[0].value ?? 0))},
-                      clamped between {relationshipDefinition?.minimum ?? -5} and {relationshipDefinition?.maximum ?? 5}.
-                    </strong>
-                  </div>
-                {/if}
-              {:else}
-                <label for="neuro-mod-id">Neuro mod ID</label>
-                <input id="neuro-mod-id" bind:value={selectedNode.effects[0].key} placeholder="neuro-link-chat">
-              {/if}
-            {/if}
-
-            {#if selectedNode.type === 'condition'}
-              <label for="condition-type">Condition</label>
-              <select
-                id="condition-type"
-                value={selectedNode.condition.type.startsWith('relationship-') ? 'relationship-at-least' : selectedNode.condition.type}
-                on:change={setNodeConditionType}
-              >
-                <option value="has-item">Player has item</option>
-                <option value="flag-equals">Story flag equals value</option>
-                <option value="stat-at-least">Player stat is at least value</option>
-                <option value="relationship-at-least">Player relationship</option>
-                <option value="last-dice-success">Previous dice check succeeded</option>
-                <option value="decision-made">Player made a remembered decision</option>
-                {#if activeStoryMap === 'multiplayer'}
-                  <option value="playing-as">Playing as story player</option>
-                {/if}
-              </select>
-              {#if selectedNode.condition.type === 'decision-made'}
-                <label for="condition-decision">Remembered option</label>
-                <select id="condition-decision" bind:value={selectedNode.condition.key}>
-                  <option value="">Choose a remembered option</option>
-                  {#each rememberedChoiceOptions as rememberedChoice}
-                    <option value={rememberedChoice.key}>{rememberedChoice.label}</option>
-                  {/each}
-                </select>
-              {:else if selectedNode.condition.type === 'playing-as'}
-                <label for="condition-player-role">Story role</label>
-                <select id="condition-player-role" bind:value={selectedNode.condition.key}>
-                  <option value="p1">Player 1</option>
-                  <option value="p2">Player 2</option>
-                </select>
-              {:else if selectedNode.condition.type === 'has-item'}
-                <label for="condition-item">Item</label>
-                <select id="condition-item" bind:value={selectedNode.condition.key}>
-                  <option value="">Choose an item created by this story</option>
-                  {#each knownStoryItems as item}
-                    <option value={item}>{item}</option>
-                  {/each}
-                </select>
-                {#if knownStoryItems.length === 0}
-                  <p class="inspector-help">Add an Item node that gives an item before using this condition.</p>
-                {/if}
-              {:else if selectedNode.condition.type === 'flag-equals'}
-                <label for="condition-flag">Story flag</label>
-                <select
-                  id="condition-flag"
-                  value={selectedNode.condition.key}
-                  on:change={setNodeConditionFlag}
-                >
-                  <option value="">Choose a flag created by this story</option>
-                  {#each knownStoryFlags as flag}
-                    <option value={flag}>{flag}</option>
-                  {/each}
-                </select>
-                {#if knownStoryFlags.length === 0}
-                  <p class="inspector-help">Add a Story Flag node before using this condition.</p>
-                {/if}
-              {:else if selectedNode.condition.type === 'stat-at-least'}
-                <label for="condition-stat">Player stat</label>
-                <select id="condition-stat" bind:value={selectedNode.condition.key}>
-                  {#each characterStats as stat}
-                    <option value={stat}>{stat}</option>
-                  {/each}
-                </select>
-              {:else if selectedNode.condition.type.startsWith('relationship-')}
-                <label for="condition-relationship">Relationship with</label>
-                <select id="condition-relationship" bind:value={selectedNode.condition.key}>
-                  <option value="">Choose a configured relationship</option>
-                  {#each relationshipsForNode(selectedNode) as relationship}
-                    <option value={relationship.id}>{relationshipTargetName(relationship.id)}</option>
-                  {/each}
-                </select>
-                <label for="condition-relationship-comparison">Comparison</label>
-                <select id="condition-relationship-comparison" bind:value={selectedNode.condition.type}>
-                  <option value="relationship-at-least">Is at least</option>
-                  <option value="relationship-at-most">Is at most</option>
-                </select>
-                {#if editingStory.relationships.length === 0}
-                  <p class="inspector-help">Configure a relationship in Story Relationships before checking one.</p>
-                {/if}
-              {/if}
-              {#if selectedNode.condition.type === 'flag-equals'}
-                <label for="condition-value">Comparison value</label>
-                <select id="condition-value" bind:value={selectedNode.condition.value}>
-                  <option value="">Choose a value set by this story</option>
-                  {#each storyFlagValues(selectedNode.condition.key) as flagValue}
-                    <option value={flagValue}>{flagValue}</option>
-                  {/each}
-                </select>
-              {:else if selectedNode.condition.type === 'stat-at-least'}
-                <label for="condition-value">Minimum stat value</label>
-                <input id="condition-value" type="number" bind:value={selectedNode.condition.value}>
-              {:else if selectedNode.condition.type.startsWith('relationship-')}
-                <label for="condition-value">Relationship level</label>
-                <select id="condition-value" bind:value={selectedNode.condition.value}>
-                  {#each relationshipLevelOptions as level}
-                    <option value={level.value}>{level.label} ({level.value > 0 ? '+' : ''}{level.value})</option>
-                  {/each}
-                </select>
-                <div class="effect-preview">
-                  <span>WHEN EVALUATED</span>
-                  <strong>
-                    If the relationship with {relationshipTargetName(String(selectedNode.condition.key || ''))}
-                    is {selectedNode.condition.type === 'relationship-at-most' ? 'at most' : 'at least'}
-                    {relationshipLevelOptions.find((level) => level.value === Number(selectedNode.condition.value))?.label ?? selectedNode.condition.value},
-                    follow the true branch.
-                  </strong>
-                </div>
-              {/if}
-              <div class="route-label">When true</div>
-              <div class="route-control">
-                <button class="route-node-link" type="button" disabled={!selectedNode.trueNext} on:click={() => selectConnectedNode(selectedNode.trueNext)}>{routeLabel(selectedNode, 'trueNext')}</button>
-                <button type="button" on:click={() => startLinkSelection('trueNext', 'True branch')}>Select node</button>
-                {#if selectedNode.trueNext}
-                  <button class="disconnect-route-button" type="button" on:click={() => clearRoute(selectedNode, 'trueNext')}>Disconnect true branch</button>
-                {/if}
-              </div>
-              <div class="route-label">When false</div>
-              <div class="route-control">
-                <button class="route-node-link" type="button" disabled={!selectedNode.falseNext} on:click={() => selectConnectedNode(selectedNode.falseNext)}>{routeLabel(selectedNode, 'falseNext')}</button>
-                <button type="button" on:click={() => startLinkSelection('falseNext', 'False branch')}>Select node</button>
-                {#if selectedNode.falseNext}
-                  <button class="disconnect-route-button" type="button" on:click={() => clearRoute(selectedNode, 'falseNext')}>Disconnect false branch</button>
-                {/if}
-              </div>
-            {/if}
-
-            {#if selectedNode.type === 'image'}
-              <section class="image-property-group">
-              <h3>Story image</h3>
-              <label for="image-upload">Story image</label>
-              <div class="asset-actions">
-                <label class="upload-button" for="image-upload">
-                  {imageUploading ? 'Uploading image…' : 'Upload image'}
-                </label>
-                <button type="button" on:click={() => openImageLibrary('image')}>Select from library</button>
-              </div>
-              <input
-                id="image-upload"
-                class="visually-hidden"
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml"
-                disabled={imageUploading}
-                on:change={uploadImage}
-              >
-              {#if selectedNode.src}
-                <div class="image-preview">
-                  <div class="story-image-frame">
-                    <img
-                      src={selectedNode.src}
-                      alt={selectedNode.logText || 'Story image preview'}
-                      style:object-position={`${selectedNode.imagePositionX ?? 50}% ${selectedNode.imagePositionY ?? 50}%`}
-                    >
-                  </div>
-                  <span>{selectedNode.src}</span>
-                  <div class="crop-controls">
-                    <label>
-                      <span>Move left/right</span>
-                      <input type="range" min="0" max="100" bind:value={selectedNode.imagePositionX}>
-                    </label>
-                    <label>
-                      <span>Move up/down</span>
-                      <input type="range" min="0" max="100" bind:value={selectedNode.imagePositionY}>
-                    </label>
-                  </div>
-                  <div class="color-property-control">
-                    <label class="image-color-control" for="image-border-color">
-                      <span>Terminal border color</span>
-                      <input
-                        id="image-border-color"
-                        type="color"
-                        bind:value={selectedNode.imageBorderColor}
-                      >
-                    </label>
-                    <button type="button" on:click={() => copyPropertyColor('image-border-color', selectedNode.imageBorderColor)}>
-                      {copiedColorKey === 'image-border-color' ? 'Copied' : `Copy ${selectedNode.imageBorderColor?.toUpperCase()}`}
-                    </button>
-                  </div>
-                  <button type="button" on:click={() => {
-                    rememberForUndo();
-                    selectedNode.src = '';
-                    refreshStory();
-                  }}>Remove image</button>
-                </div>
-              {/if}
-              <label for="image-log-text">Log text</label>
-              <textarea
-                id="image-log-text"
-                bind:value={selectedNode.logText}
-                rows="3"
-                placeholder="Describe what should appear in this cartridge's logs."
-              ></textarea>
-              <label for="image-continue-label">Button text</label>
-              <input
-                id="image-continue-label"
-                bind:value={selectedNode.continueLabel}
-                maxlength="60"
-                placeholder="Continue"
-              >
-              <label class="choice-disabled-toggle">
-                <input type="checkbox" bind:checked={selectedNode.timed}>
-                Timed image — advance automatically
-              </label>
-              {#if selectedNode.timed}
-                <label for="image-duration">Automatic wait in milliseconds</label>
-                <input
-                  id="image-duration"
-                  type="number"
-                  min="0"
-                  step="100"
-                  bind:value={selectedNode.durationMs}
-                >
-                <label class="choice-disabled-toggle">
-                  <input type="checkbox" bind:checked={selectedNode.showCountdown}>
-                  Show countdown text to the player
-                </label>
-              {/if}
-              </section>
-            {/if}
-
-            {#if selectedNode.type === 'ambience'}
-              <label for="background-source">Background image path</label>
-              <input id="background-source" bind:value={selectedNode.background} placeholder="/backgrounds/location.webp">
-              <label for="music-source">Music path</label>
-              <input id="music-source" bind:value={selectedNode.music} placeholder="/audio/music/theme.mp3">
-              <label for="sound-source">Sound effect path</label>
-              <input id="sound-source" bind:value={selectedNode.sound} placeholder="/audio/sounds/door.mp3">
-              <p class="inspector-warning">Legacy atmosphere node. New stories should use separate Music and Sound effect companions.</p>
-            {/if}
-
-            {#if selectedNode.type === 'audio'}
-              <label for="audio-kind">Audio type</label>
-              <select id="audio-kind" value={selectedNode.audioKind} on:change={setAudioKind}>
-                <option value="music">Music</option>
-                <option value="sound">Sound effect</option>
-              </select>
-              <span class="inspector-label">Selected audio</span>
-              <p class="inspector-help">
-                {selectedNode.audioKind === 'sound'
-                  ? selectedNode.sound || 'No sound selected.'
-                  : selectedNode.music || 'No music selected.'}
-              </p>
-              <button type="button" on:click={openSelectedAudioLibrary}>
-                Select from audio library
-              </button>
-              <div class="field-grid">
-                <div>
-                  <label for="audio-id">Track ID</label>
-                  <input id="audio-id" bind:value={selectedNode.audioId}>
-                </div>
-                <div>
-                  <label for="audio-layer">Layer</label>
-                  <input id="audio-layer" type="number" min="1" max="10" bind:value={selectedNode.audioLayer}>
-                </div>
-                <div>
-                  <label for="audio-volume">Volume</label>
-                  <input id="audio-volume" type="range" min="0" max="1" step="0.05" bind:value={selectedNode.audioVolume}>
-                  <span>{Math.round(Number(selectedNode.audioVolume ?? 1) * 100)}%</span>
-                </div>
-                <div>
-                  <label for="audio-fade-in">Fade in seconds</label>
-                  <input id="audio-fade-in" type="number" min="0" max="30" step="0.1" bind:value={selectedNode.fadeInSeconds}>
-                </div>
-                <div>
-                  <label for="audio-fade-out">Natural fade out seconds</label>
-                  <input id="audio-fade-out" type="number" min="0" max="30" step="0.1" bind:value={selectedNode.fadeOutSeconds}>
-                </div>
-              </div>
-              <label class="choice-disabled-toggle">
-                <input type="checkbox" bind:checked={selectedNode.audioLoop}>
-                Loop until stopped
-              </label>
-              <label class="choice-disabled-toggle">
-                <input type="checkbox" bind:checked={selectedNode.audioBoomerang}>
-                Boomerang playback
-              </label>
-              <p class="inspector-help">
-                Boomerang plays forward and then backward. With Loop enabled,
-                it alternates forward and backward until a Stop Audio node runs.
-              </p>
-              <label for="audio-range-mode">Playback duration</label>
-              <select id="audio-range-mode" value={selectedNode.audioRangeMode} on:change={setAudioRangeMode}>
-                <option value="full">Full song / sound</option>
-                <option value="partial">Partial segment</option>
-              </select>
-              {#if selectedNode.audioRangeMode === 'partial'}
-                <div class="audio-segment-editor">
-                  <label>
-                    <span>Start second</span>
-                    <div>
-                      <input
-                        type="range"
-                        min="0"
-                        max={Math.max(1, Number(selectedNode.audioDurationSeconds ?? 300))}
-                        step="0.1"
-                        bind:value={selectedNode.audioStartSeconds}
-                      >
-                      <input type="number" min="0" step="0.1" bind:value={selectedNode.audioStartSeconds}>
-                    </div>
-                  </label>
-                  <label>
-                    <span>Stop second</span>
-                    <div>
-                      <input
-                        type="range"
-                        min="0"
-                        max={Math.max(1, Number(selectedNode.audioDurationSeconds ?? 300))}
-                        step="0.1"
-                        bind:value={selectedNode.audioStopSeconds}
-                      >
-                      <input type="number" min="0" step="0.1" bind:value={selectedNode.audioStopSeconds}>
-                    </div>
-                  </label>
-                  <small>
-                    {selectedNode.audioDurationSeconds
-                      ? `Detected duration: ${selectedNode.audioDurationSeconds}s`
-                      : 'Preview the selected file in the library once to detect its duration.'}
-                  </small>
-                </div>
-              {/if}
-              <p class="inspector-help">
-                Audio overlaps by default. IDs target one track; layers let a Stop Audio node control a music group.
-              </p>
-            {/if}
-
-            {#if selectedNode.type === 'stop-audio'}
-              <fieldset>
-                <legend>Audio to stop</legend>
-                <label class="choice-disabled-toggle">
-                  <input type="checkbox" bind:checked={selectedNode.stopMusic}>
-                  Music
-                </label>
-                <label class="choice-disabled-toggle">
-                  <input type="checkbox" bind:checked={selectedNode.stopSounds}>
-                  Sound effects
-                </label>
-              </fieldset>
-              {#if selectedNode.stopMusic}
-              <label for="stop-music-ids">Track IDs to stop</label>
-              <input
-                id="stop-music-ids"
-                value={(selectedNode.stopMusicIds ?? []).join(', ')}
-                placeholder="Leave blank to use layers or stop all"
-                on:input={setStopMusicIds}
-              >
-              <fieldset>
-                <legend>Layers to stop</legend>
-                <div class="audio-layer-grid">
-                  {#each Array.from({ length: 10 }, (_, index) => index + 1) as layer}
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={(selectedNode.stopMusicLayers ?? []).includes(layer)}
-                        on:change={(event) => toggleStopMusicLayer(layer, event.currentTarget.checked)}
-                      >
-                      {layer}
-                    </label>
-                  {/each}
-                </div>
-              </fieldset>
-              {/if}
-              <label for="audio-fade-out">Fade out seconds</label>
-              <input id="audio-fade-out" type="number" min="0" max="30" step="0.1" bind:value={selectedNode.fadeOutSeconds}>
-              <p class="inspector-help">
-                With no IDs or layers selected, every music track stops. Selected IDs and layers are combined.
-              </p>
-            {/if}
-
-            {#if selectedNode.type === 'minigame'}
-              <label for="minigame-id">Minigame</label>
-              <select id="minigame-id" value={selectedNode.minigameId} on:change={setMinigameId}>
-                <option value="netrunners">NetRunners</option>
-                <option value="billywig">Billywig</option>
-                <option value="pigz">Pigz</option>
-                <option value="trace-race">TracerT</option>
-                <option value="packet-war">Packettack</option>
-                <option value="lo-hi">Lo-Hi</option>
-                <option value="mastermind">Cipher</option>
-                <option value="chopsticks">Overclock</option>
-                <option value="firewall-auction">Breach</option>
-                <option value="drone-relay">Drone Relay</option>
-              </select>
-              <p class="inspector-help">
-                Route wins, losses, supported draws, and early exits independently.
-                Outcomes are evaluated from Player 1’s perspective for shared multiplayer nodes.
-              </p>
-              {#each minigameOutcomeIds(selectedNode.minigameId) as outcome}
-                {@const routeField = `resultNext.${outcome}`}
-                <div class="route-label">{routeFieldLabel(selectedNode, routeField)} destination</div>
-                <div class="route-control">
-                  <button
-                    class="route-node-link"
-                    type="button"
-                    disabled={!selectedNode.resultNext[outcome]}
-                    on:click={() => selectConnectedNode(selectedNode.resultNext[outcome])}
-                  >{routeLabel(selectedNode, routeField)}</button>
-                  <button type="button" on:click={() => startLinkSelection(routeField, `${routeFieldLabel(selectedNode, routeField)} destination`)}>Select node</button>
-                  {#if selectedNode.resultNext[outcome]}
-                    <button class="disconnect-route-button" type="button" on:click={() => clearRoute(selectedNode, routeField)}>
-                      Disconnect {outcome} destination
-                    </button>
-                  {/if}
-                </div>
-              {/each}
-            {/if}
-
-            {#if nodeHasButtons(selectedNode)}
-              <section class="button-hover-editor">
-                <header class="hover-effects-heading">
-                  <div>
-                    <p>BUTTON APPEARANCE</p>
-                    <h3>Hover effects</h3>
-                  </div>
-                  <span>OPTIONAL</span>
-                </header>
-                <p class="hover-effects-description">
-                  Change how this node’s buttons look or read only while a player hovers over them.
-                  The normal button design remains unchanged.
-                </p>
-                <label class="hover-effects-toggle">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(selectedNode.hoverEffectsEnabled)}
-                    on:change={toggleHoverEffects}
-                  >
-                  <span>
-                    <strong>Enable hover effects</strong>
-                    <small>Reveal alternate colors and optional hover-only text.</small>
-                  </span>
-                </label>
-                {#if selectedNode.hoverEffectsEnabled}
-                  <div class="hover-effects-fields">
-                    <section class="hover-effect-control">
-                      <header>
-                        <strong>Background color</strong>
-                        <small>Color behind the button label while hovered.</small>
-                      </header>
-                      <label>
-                        <span>Choose background color</span>
-                        <input type="color" bind:value={selectedNode.hoverBackgroundColor}>
+                  {:else if currentTab === 'buttons'}
+                    {#if ['dialogue', 'image'].includes(selectedNode.type)}
+                      <label class="choice-disabled-toggle">
+                        <input type="checkbox" bind:checked={selectedNode.timed}>
+                        Advance automatically
                       </label>
-                      <button type="button" on:click={() => copyPropertyColor('hover-background', selectedNode.hoverBackgroundColor)}>
-                        {copiedColorKey === 'hover-background' ? 'Copied' : `Copy ${selectedNode.hoverBackgroundColor?.toUpperCase()}`}
-                      </button>
-                    </section>
-                    <section class="hover-effect-control">
-                      <header>
-                        <strong>Text color</strong>
-                        <small>Color of the button label while hovered.</small>
-                      </header>
-                      <label>
-                        <span>Choose text color</span>
-                        <input type="color" bind:value={selectedNode.hoverTextColor}>
-                      </label>
-                      <button type="button" on:click={() => copyPropertyColor('hover-text', selectedNode.hoverTextColor)}>
-                        {copiedColorKey === 'hover-text' ? 'Copied' : `Copy ${selectedNode.hoverTextColor?.toUpperCase()}`}
-                      </button>
-                    </section>
-                  </div>
-                  <section class="hover-text-editor">
-                    <header>
-                      <strong>Hover-only text</strong>
-                      <small>Leave a field blank to keep its normal button text.</small>
-                    </header>
-                  {#if ['choice', 'timed-choice', 'vote'].includes(selectedNode.type)}
-                    {#each selectedNode.choices ?? [] as choice, index}
-                      <label>
-                        <span>Option {index + 1} hover text</span>
-                        <input bind:value={choice.hoverText} placeholder={choice.label || `Option ${index + 1}`}>
-                      </label>
-                    {/each}
+                      {#if selectedNode.timed}
+                        <label for="dialogue-duration">Automatic wait in milliseconds</label>
+                        <input
+                          id="dialogue-duration"
+                          type="number"
+                          min={selectedNode.type === 'image' ? 0 : 100}
+                          step="100"
+                          bind:value={selectedNode.durationMs}
+                        >
+                        <label class="choice-disabled-toggle">
+                          <input type="checkbox" bind:checked={selectedNode.showCountdown}>
+                          Show countdown text to the player
+                        </label>
+                      {/if}
+                    {/if}
+                    {#if nodeHasButtons(selectedNode)}
+                      <section class="button-hover-editor">
+                        <label class="hover-effects-toggle">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selectedNode.hoverEffectsEnabled)}
+                            on:change={toggleHoverEffects}
+                          >
+                          <span>
+                            <strong>Enable hover effects</strong>
+                            <small>Reveal alternate colors and optional hover-only text.</small>
+                          </span>
+                        </label>
+                        {#if selectedNode.hoverEffectsEnabled}
+                          <div class="hover-effects-fields">
+                            <section class="hover-effect-control">
+                              <header>
+                                <strong>Background color</strong>
+                                <small>Color behind the button label while hovered.</small>
+                              </header>
+                              <label>
+                                <span>Choose background color</span>
+                                <input type="color" bind:value={selectedNode.hoverBackgroundColor}>
+                              </label>
+                              <button type="button" on:click={() => copyPropertyColor('hover-background', selectedNode.hoverBackgroundColor)}>
+                                {copiedColorKey === 'hover-background' ? 'Copied' : `Copy ${selectedNode.hoverBackgroundColor?.toUpperCase()}`}
+                              </button>
+                            </section>
+                            <section class="hover-effect-control">
+                              <header>
+                                <strong>Text color</strong>
+                                <small>Color of the button label while hovered.</small>
+                              </header>
+                              <label>
+                                <span>Choose text color</span>
+                                <input type="color" bind:value={selectedNode.hoverTextColor}>
+                              </label>
+                              <button type="button" on:click={() => copyPropertyColor('hover-text', selectedNode.hoverTextColor)}>
+                                {copiedColorKey === 'hover-text' ? 'Copied' : `Copy ${selectedNode.hoverTextColor?.toUpperCase()}`}
+                              </button>
+                            </section>
+                          </div>
+                          <section class="hover-text-editor">
+                            <header>
+                              <strong>Hover-only text</strong>
+                              <small>Leave a field blank to keep its normal button text.</small>
+                            </header>
+                          {#if ['choice', 'timed-choice', 'vote'].includes(selectedNode.type)}
+                            {#each selectedNode.choices ?? [] as choice, index}
+                              <label>
+                                <span>Option {index + 1} hover text</span>
+                                <input bind:value={choice.hoverText} placeholder={choice.label || `Option ${index + 1}`}>
+                              </label>
+                            {/each}
+                          {:else}
+                            <label>
+                              <span>Hover button text</span>
+                              <input bind:value={selectedNode.hoverText} placeholder="Leave blank to keep the normal text">
+                            </label>
+                          {/if}
+                          </section>
+                        {/if}
+                      </section>
+                    {/if}
                   {:else}
-                    <label>
-                      <span>Hover button text</span>
-                      <input bind:value={selectedNode.hoverText} placeholder="Leave blank to keep the normal text">
-                    </label>
+                    {#if selectedNode.type === 'note'}
+                      <label for="note-text">Author note</label>
+                      <textarea
+                        id="note-text"
+                        bind:value={selectedNode.text}
+                        rows="10"
+                        maxlength="5000"
+                        placeholder="Record context or reminders for other authors."
+                      ></textarea>
+                      <p class="inspector-help">Notes only appear in the editor and never enter the terminal.</p>
+                    {/if}
+
+                    {#if selectedNode.type === 'label'}
+                      <label for="label-text">Label title</label>
+                      <input
+                        id="label-text"
+                        bind:value={selectedNode.text}
+                        maxlength="60"
+                        placeholder="Chapter or section label"
+                      >
+                      <p class="inspector-help">Labels organize the editor beside their host and never appear during play.</p>
+                    {/if}
+
+                    {#if selectedNode.type === 'input'}
+                      <label class="choice-disabled-toggle">
+                        <input type="checkbox" bind:checked={selectedNode.saveInput}>
+                        Store this response for later nodes
+                      </label>
+                      {#if selectedNode.saveInput}
+                        <label for="input-key">Saved input key</label>
+                        <input
+                          id="input-key"
+                          bind:value={selectedNode.inputKey}
+                          placeholder="FAVORITE_COLOR"
+                        >
+                        <p class="inspector-help">
+                          This response is added to this cartridge’s input library until the story restarts.
+                        </p>
+                      {/if}
+                      <label for="input-placeholder">Input placeholder</label>
+                      <input id="input-placeholder" bind:value={selectedNode.placeholder} placeholder="Type your response…">
+                      <label for="input-max-length">Maximum response length</label>
+                      <input
+                        id="input-max-length"
+                        type="number"
+                        min="1"
+                        max="2000"
+                        bind:value={selectedNode.maxLength}
+                      >
+                    {/if}
+                    {#if selectedNode.type === 'dice-check'}
+                      <div class="field-grid">
+                        <div>
+                          <label for="dice-type">Die</label>
+                          <select id="dice-type" bind:value={selectedNode.die}>
+                            {#each [4, 6, 8, 10, 12, 20] as die}
+                              <option value={die}>D{die}</option>
+                            {/each}
+                          </select>
+                        </div>
+                        <div>
+                          <label for="dice-stat">Stat</label>
+                          <select id="dice-stat" bind:value={selectedNode.stat}>
+                            {#each characterStats as stat}
+                              <option value={stat}>{stat[0].toUpperCase() + stat.slice(1)}</option>
+                            {/each}
+                          </select>
+                        </div>
+                        <div>
+                          <label for="dice-target">Target</label>
+                          <input id="dice-target" type="number" bind:value={selectedNode.threshold}>
+                        </div>
+                      </div>
+                      {#if activeStoryMap === 'multiplayer'}
+                        <label class="choice-disabled-toggle">
+                          <input
+                            type="checkbox"
+                            bind:checked={selectedNode.spectatorRoll}
+                            disabled={!selectedNode.spectatorRoll
+                              && !['p1', 'p2'].includes(selectedNode.audience ?? 'both')}
+                          >
+                          Let the other player spectate this roll
+                        </label>
+                        <p class="inspector-help">
+                          Put this Dice node in the rolling player’s lane, then route a Shared Vote option into it.
+                          Both players enter the dice terminal, but only the selected player can roll or close it.
+                        </p>
+                      {/if}
+                    {/if}
+
+                    {#if selectedNode.type === 'checkpoint'}
+                      <label for="checkpoint-id">Checkpoint key</label>
+                      <input id="checkpoint-id" bind:value={selectedNode.checkpointId}>
+                    {/if}
+
+                    {#if selectedNode.type === 'conversation'}
+                      <label for="first-speaker">First speaker</label>
+                      <select id="first-speaker" bind:value={selectedNode.firstPlayer}>
+                        <option value="random">Random</option>
+                        <option value="p1">Player 1</option>
+                        <option value="p2">Player 2</option>
+                      </select>
+                      <div class="field-grid">
+                        <div>
+                          <label for="p1-messages">Player 1 turns</label>
+                          <input
+                            id="p1-messages"
+                            type="number"
+                            min="0"
+                            value={selectedNode.messagesPerPlayer.p1}
+                            on:change={(event) => updateConversationCount('p1', Number(event.currentTarget.value))}
+                          >
+                        </div>
+                        <div>
+                          <label for="p2-messages">Player 2 turns</label>
+                          <input
+                            id="p2-messages"
+                            type="number"
+                            min="0"
+                            value={selectedNode.messagesPerPlayer.p2}
+                            on:change={(event) => updateConversationCount('p2', Number(event.currentTarget.value))}
+                          >
+                        </div>
+                      </div>
+                    {/if}
+
+                    {#if ['input', 'conversation'].includes(selectedNode.type)}
+                      <div class:inspector-property-group={selectedNode.type === 'input'}>
+                        {#if selectedNode.type === 'input'}
+                          <h3>Player response presentation</h3>
+                          <p class="inspector-help">
+                            Controls how the player’s submitted answer appears beneath the question.
+                          </p>
+                        {/if}
+
+                        <label class="choice-disabled-toggle">
+                          <input type="checkbox" bind:checked={selectedNode.showPlayerPortrait}>
+                          Show the speaking player’s character portrait
+                        </label>
+                        {#if selectedNode.showPlayerPortrait}
+                          <label for="player-message-expression">Player portrait expression</label>
+                          <select id="player-message-expression" bind:value={selectedNode.playerExpression}>
+                            <option value="normal">Normal</option>
+                            <option value="shocked">Shocked</option>
+                            <option value="angry">Angry</option>
+                            <option value="sad">Sad</option>
+                            <option value="happy">Happy</option>
+                            <option value="confused">Confused</option>
+                            <option value="dead">Dead</option>
+                          </select>
+
+                          {#if selectedNode.type === 'input'}
+                            <div class="player-portrait-previews" aria-label="Player response portrait previews">
+                              {#each playerPortraitPreviews as preview}
+                                <div class="player-portrait-preview">
+                                  <strong>{preview.roleLabel}</strong>
+                                  {#if preview.character && characterExpressionImage(preview.character, selectedNode.playerExpression)}
+                                    <img
+                                      src={characterExpressionImage(preview.character, selectedNode.playerExpression)}
+                                      alt={`${preview.character.name} ${selectedNode.playerExpression ?? 'normal'} expression`}
+                                      style:object-position={`${characterExpressionPosition(preview.character, selectedNode.playerExpression).x}% ${characterExpressionPosition(preview.character, selectedNode.playerExpression).y}%`}
+                                    >
+                                    <span>{preview.character.name} · {selectedNode.playerExpression ?? 'normal'}</span>
+                                  {:else}
+                                    <span>No configured portrait</span>
+                                  {/if}
+                                </div>
+                              {/each}
+                            </div>
+                          {/if}
+
+                          <p class="inspector-help">
+                            Each response uses the speaking player’s current story character. A Change Character node can replace the previewed character during play.
+                          </p>
+                        {/if}
+                      </div>
+                    {/if}
+
+                    {#if ['choice', 'timed-choice', 'vote'].includes(selectedNode.type)}
+                      {#if selectedNode.type === 'choice'}
+                        <fieldset class="decision-severity">
+                          <legend>Decision severity</legend>
+                          <p>Remember the selected option so later conditions can reference it.</p>
+                          {#each ['none', 'minor', 'major'] as severity}
+                            <label>
+                              <input type="radio" name={`decision-severity-${selectedNode.id}`} value={severity} bind:group={selectedNode.decisionSeverity}>
+                              {severity[0].toUpperCase() + severity.slice(1)}
+                            </label>
+                          {/each}
+                        </fieldset>
+                      {/if}
+                      {#if selectedNode.type === 'choice'}
+                        <label class="choice-disabled-toggle">
+                          <input type="checkbox" bind:checked={selectedNode.timed}>
+                          Timed choice
+                        </label>
+                      {/if}
+                      {#if selectedNode.type === 'choice' && selectedNode.timed}
+                        <label for="choice-duration">Timer in milliseconds</label>
+                        <input id="choice-duration" type="number" min="0" bind:value={selectedNode.durationMs}>
+                        <label class="choice-disabled-toggle">
+                          <input type="checkbox" bind:checked={selectedNode.showCountdown}>
+                          Show countdown text to the player
+                        </label>
+                      {/if}
+                      <label for="choice-count">Number of buttons</label>
+                      <input
+                        id="choice-count"
+                        type="number"
+                        min="2"
+                        max="5"
+                        value={selectedNode.choices?.length ?? 2}
+                        on:input={setChoiceCount}
+                      >
+                      <p class="inspector-help">
+                        Add between two and five buttons. Disabled buttons remain visible but cannot be selected.
+                      </p>
+                      {#if selectedNode.type === 'choice' && selectedNode.timed}
+                        <label for="fallback-choice">Automatic fallback</label>
+                        <select id="fallback-choice" bind:value={selectedNode.fallbackChoiceId}>
+                          {#each enabledNodeChoices(selectedNode) as choice}
+                            <option value={choice.id}>{choice.label || choice.id}</option>
+                          {/each}
+                        </select>
+                      {/if}
+                      <div class="choice-editor">
+                        <div class="choice-heading">
+                          <h3>Options</h3>
+                          <button
+                            type="button"
+                            disabled={(selectedNode.choices?.length ?? 0) >= 5}
+                            on:click={addChoice}
+                          >+ {nextChoiceLabel()}</button>
+                        </div>
+                        {#each selectedNode.choices ?? [] as choice, index}
+                          <div class="choice-row">
+                            <div class="choice-row-heading">
+                              <strong>OPTION {index + 1}</strong>
+                              <button
+                                type="button"
+                                aria-label={`Remove option ${index + 1}`}
+                                disabled={(selectedNode.choices?.length ?? 0) <= 2}
+                                on:click={() => removeChoice(index)}
+                              >× Remove</button>
+                            </div>
+                            <label>
+                              <span>Internal option ID</span>
+                              <input bind:value={choice.id} placeholder="option-id">
+                            </label>
+                            <label>
+                              <span>Button text</span>
+                              <input bind:value={choice.label} placeholder="Player-facing label">
+                            </label>
+                            <label class="choice-disabled-toggle">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(choice.disabled)}
+                                on:change={(event) => setChoiceDisabled(index, event.currentTarget.checked)}
+                              >
+                              Disabled
+                            </label>
+                            <label class="choice-disabled-toggle">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(choice.condition)}
+                                on:change={(event) => setChoiceCondition(index, event.currentTarget.checked)}
+                              >
+                              Require campaign state
+                            </label>
+                            {#if choice.condition}
+                              <div class="choice-condition-editor">
+                                <select
+                                  aria-label="Requirement type"
+                                  value={choice.condition.type.startsWith('relationship-') ? 'relationship-at-least' : choice.condition.type}
+                                  on:change={(event) => setChoiceConditionType(index, event)}
+                                >
+                                  <option value="has-item">Has item</option>
+                                  <option value="flag-equals">Flag equals</option>
+                                  <option value="stat-at-least">Stat at least</option>
+                                  <option value="relationship-at-least">Relationship</option>
+                                  <option value="decision-made">Remembered decision</option>
+                                </select>
+                                {#if choice.condition.type === 'decision-made'}
+                                  <select aria-label="Remembered decision" bind:value={choice.condition.key}>
+                                    <option value="">Choose a remembered option</option>
+                                    {#each rememberedChoiceOptions as rememberedChoice}
+                                      <option value={rememberedChoice.key}>{rememberedChoice.label}</option>
+                                    {/each}
+                                  </select>
+                                {:else if choice.condition.type === 'has-item'}
+                                  <select aria-label="Required item" bind:value={choice.condition.key}>
+                                    <option value="">Choose a story item</option>
+                                    {#each knownStoryItems as item}
+                                      <option value={item}>{item}</option>
+                                    {/each}
+                                  </select>
+                                {:else if choice.condition.type === 'flag-equals'}
+                                  <select
+                                    aria-label="Required story flag"
+                                    value={choice.condition.key}
+                                    on:change={(event) => setChoiceConditionFlag(index, event)}
+                                  >
+                                    <option value="">Choose a story flag</option>
+                                    {#each knownStoryFlags as flag}
+                                      <option value={flag}>{flag}</option>
+                                    {/each}
+                                  </select>
+                                {:else if choice.condition.type === 'stat-at-least'}
+                                  <select aria-label="Required player stat" bind:value={choice.condition.key}>
+                                    {#each characterStats as stat}
+                                      <option value={stat}>{stat}</option>
+                                    {/each}
+                                  </select>
+                                {:else if choice.condition.type.startsWith('relationship-')}
+                                  <select aria-label="Relationship target" bind:value={choice.condition.key}>
+                                    <option value="">Choose a configured relationship</option>
+                                    {#each relationshipsForNode(selectedNode) as relationship}
+                                      <option value={relationship.id}>{relationshipTargetName(relationship.id)}</option>
+                                    {/each}
+                                  </select>
+                                  <select aria-label="Relationship comparison" bind:value={choice.condition.type}>
+                                    <option value="relationship-at-least">Is at least</option>
+                                    <option value="relationship-at-most">Is at most</option>
+                                  </select>
+                                {/if}
+                                {#if choice.condition.type === 'flag-equals'}
+                                  <select aria-label="Required flag value" bind:value={choice.condition.value}>
+                                    <option value="">Choose a value set by this story</option>
+                                    {#each storyFlagValues(choice.condition.key) as flagValue}
+                                      <option value={flagValue}>{flagValue}</option>
+                                    {/each}
+                                  </select>
+                                {:else if choice.condition.type === 'stat-at-least'}
+                                  <input
+                                    type="number"
+                                    aria-label="Required stat value"
+                                    bind:value={choice.condition.value}
+                                  >
+                                {:else if choice.condition.type.startsWith('relationship-')}
+                                  <select aria-label="Required relationship level" bind:value={choice.condition.value}>
+                                    {#each relationshipLevelOptions as level}
+                                      <option value={level.value}>{level.label} ({level.value > 0 ? '+' : ''}{level.value})</option>
+                                    {/each}
+                                  </select>
+                                {/if}
+                              </div>
+                            {/if}
+                          </div>
+                        {/each}
+                      </div>
+                    {/if}
+
+                    {#if selectedNode.type === 'change-character'}
+                      <label class="choice-disabled-toggle">
+                        <input type="checkbox" bind:checked={selectedNode.resetToDefault}>
+                        Reset to the player’s default main character
+                      </label>
+                      {#if !selectedNode.resetToDefault}
+                        <label for="changed-character-id">Assume character identity</label>
+                        <select id="changed-character-id" bind:value={selectedNode.characterId}>
+                          <option value="">Choose a character</option>
+                          {#each playableCharacters as character}
+                            <option value={character.id}>{character.name}</option>
+                          {/each}
+                        </select>
+                      {/if}
+                      <p class="inspector-help">
+                        The current player uses this character’s name, wallet, and stats until another Change Character node or a story restart.
+                      </p>
+                    {/if}
+
+                    {#if selectedNode.type === 'screen-effect'}
+                      <label for="screen-effect-type">Terminal effect</label>
+                      <select id="screen-effect-type" value={selectedNode.screenEffect} on:change={setScreenEffectType}>
+                        <option value="color">Terminal color</option>
+                        <option value="shake">Screen shake</option>
+                        <option value="blink">Terminal blink</option>
+                        <option value="mirror">Mirror terminal</option>
+                        <option value="spin">Spin terminal</option>
+                        <option value="glow">Pulse glow</option>
+                        <option value="scan">Scanner bar</option>
+                      </select>
+                      {#if selectedNode.screenEffect === 'color'}
+                        <div class="color-property-control">
+                          <label class="image-color-control" for="terminal-color">
+                            <span>Terminal color</span>
+                            <input id="terminal-color" type="color" bind:value={selectedNode.effectColor}>
+                          </label>
+                          <button type="button" on:click={() => copyPropertyColor('terminal-color', selectedNode.effectColor)}>
+                            {copiedColorKey === 'terminal-color' ? 'Copied' : `Copy ${selectedNode.effectColor?.toUpperCase()}`}
+                          </button>
+                        </div>
+                        <p class="inspector-help">
+                          Sets the terminal border, header accents, controls, and surrounding outline while the attached scene is active.
+                        </p>
+                      {:else if selectedNode.screenEffect === 'mirror'}
+                        <label for="mirror-axis">Mirror axis</label>
+                        <select id="mirror-axis" bind:value={selectedNode.mirrorAxis}>
+                          <option value="horizontal">Read backwards</option>
+                          <option value="vertical">Flip upside down</option>
+                          <option value="both">Flip both axes</option>
+                        </select>
+                      {/if}
+                      {#if selectedNode.screenEffect === 'spin'}
+                        <label for="spin-direction">Spin direction</label>
+                        <select id="spin-direction" bind:value={selectedNode.spinDirection}>
+                          <option value="clockwise">Clockwise</option>
+                          <option value="counterclockwise">Counterclockwise</option>
+                        </select>
+                      {/if}
+                      {#if ['glow', 'scan'].includes(selectedNode.screenEffect)}
+                        <div class="color-property-control">
+                          <label class="image-color-control" for="screen-effect-color">
+                            <span>Effect color</span>
+                            <input id="screen-effect-color" type="color" bind:value={selectedNode.effectColor}>
+                          </label>
+                          <button type="button" on:click={() => copyPropertyColor('screen-effect-color', selectedNode.effectColor)}>
+                            {copiedColorKey === 'screen-effect-color' ? 'Copied' : `Copy ${selectedNode.effectColor?.toUpperCase()}`}
+                          </button>
+                        </div>
+                      {/if}
+                      {#if selectedNode.screenEffect === 'glow'}
+                        <label for="glow-target">Glow placement</label>
+                        <select id="glow-target" bind:value={selectedNode.glowTarget}>
+                          <option value="inner">Inner — terminal screen</option>
+                          <option value="outer">Outer — behind the full terminal</option>
+                          <option value="both">Both inner and outer</option>
+                        </select>
+                      {/if}
+                      {#if selectedNode.screenEffect === 'scan'}
+                        <label for="scan-direction">Scan direction</label>
+                        <select id="scan-direction" bind:value={selectedNode.scanDirection}>
+                          <option value="left-to-right">Left to right</option>
+                          <option value="right-to-left">Right to left</option>
+                          <option value="top-to-bottom">Top to bottom</option>
+                          <option value="bottom-to-top">Bottom to top</option>
+                        </select>
+                      {/if}
+                      {#if selectedNode.screenEffect !== 'color'}
+                        <div class="field-grid">
+                          <div>
+                            <label for="screen-effect-duration">Speed in seconds</label>
+                            <input
+                              id="screen-effect-duration"
+                              type="number"
+                              min="0.1"
+                              max="20"
+                              step="0.1"
+                              bind:value={selectedNode.effectDurationSeconds}
+                            >
+                          </div>
+                          <div class:field-disabled={Boolean(selectedNode.effectLoop)}>
+                            <label for="screen-effect-iterations">Trigger / spin count</label>
+                            <input
+                              id="screen-effect-iterations"
+                              type="number"
+                              min="1"
+                              max="20"
+                              step="1"
+                              disabled={Boolean(selectedNode.effectLoop)}
+                              bind:value={selectedNode.effectIterations}
+                            >
+                            {#if selectedNode.effectLoop}
+                              <small>Unavailable while this effect loops infinitely.</small>
+                            {/if}
+                          </div>
+                        </div>
+                        <label class="choice-disabled-toggle">
+                          <input type="checkbox" bind:checked={selectedNode.effectLoop}>
+                          Loop until the story moves to the next node
+                        </label>
+                        <p class="inspector-help">
+                          Different terminal effects attached to the same host stack together. The same effect type can only be attached once.
+                        </p>
+                      {/if}
+                    {/if}
+
+                    {#if selectedNode.type === 'item-effect'}
+                      <label for="item-operation">Item action</label>
+                      <select
+                        id="item-operation"
+                        value={selectedNode.effects[0].type}
+                        on:change={setItemOperation}
+                      >
+                        <option value="add-item">Give item</option>
+                        <option value="remove-item">Remove item</option>
+                      </select>
+
+                      {#if selectedNode.effects[0].type === 'add-item'}
+                        <label for="item-name">Item name</label>
+                        <input id="item-name" bind:value={selectedNode.effects[0].key} placeholder="Map of Vespas">
+
+                        <span class="inspector-label">Item image</span>
+                        {#if selectedNode.effects[0].image}
+                          <div class="image-preview">
+                            <img src={selectedNode.effects[0].image} alt="">
+                            <span>{selectedNode.effects[0].image.split('/').at(-1)}</span>
+                          </div>
+                          <button type="button" on:click={() => {
+                            selectedNode.effects[0].image = '';
+                            refreshStory();
+                          }}>Remove item image</button>
+                        {/if}
+                        <button type="button" on:click={() => openImageLibrary('item')}>
+                          {selectedNode.effects[0].image ? 'Change item image' : 'Select item image'}
+                        </button>
+                        <p class="inspector-help">
+                          Optional. Players can expand this artwork by selecting the item in their Bag.
+                        </p>
+                      {:else}
+                        <label for="item-to-remove">Item to remove</label>
+                        <input
+                          id="item-to-remove"
+                          list="known-story-items"
+                          bind:value={selectedNode.effects[0].key}
+                          placeholder="Map of Vespas"
+                        >
+                        <datalist id="known-story-items">
+                          {#each knownStoryItems as item}
+                            <option value={item}></option>
+                          {/each}
+                        </datalist>
+                        <p class="inspector-help">Use the exact player-facing item name that was given earlier.</p>
+                      {/if}
+
+                      <label for="item-announcement">Terminal announcement</label>
+                      <input
+                        id="item-announcement"
+                        bind:value={selectedNode.announcementTemplate}
+                        placeholder="Acquired item: <ITEM>."
+                      >
+                      <p class="inspector-help">
+                        Use &lt;ITEM&gt; wherever the item name should appear. If omitted, the item name is appended.
+                      </p>
+                      <div class="effect-preview">
+                        <span>WHEN TRIGGERED</span>
+                        <strong>{itemAnnouncementPreview(selectedNode)}</strong>
+                        <p>
+                          {selectedNode.effects[0].type === 'add-item'
+                            ? `You can later check this with Player has item → ${selectedNode.effects[0].key || 'Item name'}.`
+                            : `Remove ${selectedNode.effects[0].key || 'the named item'} from the player’s Bag.`}
+                        </p>
+                      </div>
+                    {/if}
+
+                    {#if selectedNode.type === 'story-flag'}
+                      <label for="flag-id">Flag ID</label>
+                      <input id="flag-id" bind:value={selectedNode.effects[0].key} placeholder="has_gone_to_shop">
+
+                      <label for="flag-value">Set value to</label>
+                      <input id="flag-value" bind:value={selectedNode.effects[0].value} placeholder="true">
+                      <p class="inspector-help">
+                        Example: has_gone_to_shop → true. A Condition node can compare this exact ID and value later.
+                      </p>
+
+                      {#if storedInputNodes.length > 0}
+                        <label for="flag-input-value">Use a stored input value</label>
+                        <select id="flag-input-value" value="" on:change={setEffectStoredInput}>
+                          <option value="">Choose from this story’s input library…</option>
+                          {#each storedInputNodes as inputNode}
+                            <option value={storedInputToken(inputNode.inputKey)}>
+                              {inputNode.inputKey} · {inputNode.prompt || inputNode.id}
+                            </option>
+                          {/each}
+                        </select>
+                      {/if}
+
+                      <div class="effect-preview">
+                        <span>WHEN TRIGGERED</span>
+                        <strong>{selectedNode.effects[0].key || 'flag_id'} → {selectedNode.effects[0].value || 'value'}</strong>
+                      </div>
+                    {/if}
+
+                    {#if selectedNode.type === 'player-state'}
+                      <label for="player-state-operation">Player change</label>
+                      <select
+                        id="player-state-operation"
+                        value={selectedNode.effects[0].type}
+                        on:change={setPlayerStateOperation}
+                      >
+                        <option value="adjust-stat">Adjust stat</option>
+                        <option value="set-player-name">Set player name</option>
+                        <option value="discover-character">Discover character</option>
+                        <option value="adjust-relationship">Adjust relationship</option>
+                        {#if activeStoryMap === 'multiplayer'}
+                          <option value="install-mod">Install multiplayer neuro mod</option>
+                          <option value="remove-mod">Remove multiplayer neuro mod</option>
+                        {/if}
+                      </select>
+
+                      {#if selectedNode.effects[0].type === 'adjust-stat'}
+                        <label for="player-stat">Stat</label>
+                        <select id="player-stat" bind:value={selectedNode.effects[0].key}>
+                          {#each characterStats as stat}
+                            <option value={stat}>{stat}</option>
+                          {/each}
+                        </select>
+
+                        <label for="player-stat-amount">Amount to add</label>
+                        <input id="player-stat-amount" type="number" step="1" bind:value={selectedNode.effects[0].value}>
+                        <p class="inspector-help">Use a negative number to subtract from the stat.</p>
+                      {:else if selectedNode.effects[0].type === 'set-player-name'}
+                        <label for="new-player-name">New player name</label>
+                        <input id="new-player-name" bind:value={selectedNode.effects[0].value} placeholder="New name">
+                        <p class="inspector-help">
+                          This sets a custom name for the current cartridge session. It never renames the reusable character.
+                        </p>
+
+                        {#if storedInputNodes.length > 0}
+                          <label for="player-name-input">Use a stored input value</label>
+                          <select id="player-name-input" value="" on:change={setEffectStoredInput}>
+                            <option value="">Choose from this story’s input library…</option>
+                            {#each storedInputNodes as inputNode}
+                              <option value={storedInputToken(inputNode.inputKey)}>
+                                {inputNode.inputKey} · {inputNode.prompt || inputNode.id}
+                              </option>
+                            {/each}
+                          </select>
+                        {/if}
+                      {:else if selectedNode.effects[0].type === 'discover-character'}
+                        <label for="discovered-character">Character</label>
+                        <select id="discovered-character" bind:value={selectedNode.effects[0].key}>
+                          <option value="">Choose a playable character or NPC</option>
+                          {#each speakerCharacters as character}
+                            <option value={character.id}>{character.name}</option>
+                          {/each}
+                        </select>
+                      {:else if selectedNode.effects[0].type === 'adjust-relationship'}
+                        <label for="relationship-id">With</label>
+                        <select id="relationship-id" bind:value={selectedNode.effects[0].key}>
+                          <option value="">Choose a configured relationship</option>
+                          {#each relationshipsForNode(selectedNode) as relationship}
+                            <option value={relationship.id}>{relationshipTargetName(relationship.id)}</option>
+                          {/each}
+                        </select>
+
+                        <label for="relationship-amount">Amount to add</label>
+                        <input id="relationship-amount" type="number" step="1" bind:value={selectedNode.effects[0].value}>
+                        <div class="relationship-amount-buttons" aria-label="Relationship amount shortcuts">
+                          {#each [-2, -1, 1, 2] as amount}
+                            <button type="button" on:click={() => {
+                              selectedNode.effects[0].value = amount;
+                              refreshStory();
+                            }}>{amount > 0 ? '+' : ''}{amount}</button>
+                          {/each}
+                        </div>
+
+                        <label for="relationship-message">Player message</label>
+                        <input
+                          id="relationship-message"
+                          bind:value={selectedNode.playerMessage}
+                          placeholder="Ajax appreciated your honesty."
+                        >
+                        {#if relationshipsForNode(selectedNode).length === 0}
+                          <p class="inspector-help">
+                            Configure this player’s relationship in Settings first. Shared nodes only list relationships configured for both players.
+                          </p>
+                        {:else}
+                          {@const relationshipDefinition = relationshipsForNode(selectedNode).find(
+                            (relationship) => relationship.id === selectedNode.effects[0].key
+                          )}
+                          <div class="effect-preview">
+                            <span>WHEN TRIGGERED</span>
+                            <strong>
+                              The current player’s relationship with
+                              {relationshipTargetName(String(selectedNode.effects[0].key || ''))}
+                              {Number(selectedNode.effects[0].value ?? 0) < 0 ? 'decreases' : 'increases'} by
+                              {Math.abs(Number(selectedNode.effects[0].value ?? 0))},
+                              clamped between {relationshipDefinition?.minimum ?? -5} and {relationshipDefinition?.maximum ?? 5}.
+                            </strong>
+                          </div>
+                        {/if}
+                      {:else}
+                        <label for="neuro-mod-id">Neuro mod ID</label>
+                        <input id="neuro-mod-id" bind:value={selectedNode.effects[0].key} placeholder="neuro-link-chat">
+                      {/if}
+                    {/if}
+
+                    {#if selectedNode.type === 'condition'}
+                      <label for="condition-type">Condition</label>
+                      <select
+                        id="condition-type"
+                        value={selectedNode.condition.type.startsWith('relationship-') ? 'relationship-at-least' : selectedNode.condition.type}
+                        on:change={setNodeConditionType}
+                      >
+                        <option value="has-item">Player has item</option>
+                        <option value="flag-equals">Story flag equals value</option>
+                        <option value="stat-at-least">Player stat is at least value</option>
+                        <option value="relationship-at-least">Player relationship</option>
+                        <option value="last-dice-success">Previous dice check succeeded</option>
+                        <option value="decision-made">Player made a remembered decision</option>
+                        {#if activeStoryMap === 'multiplayer'}
+                          <option value="playing-as">Playing as story player</option>
+                        {/if}
+                      </select>
+                      {#if selectedNode.condition.type === 'decision-made'}
+                        <label for="condition-decision">Remembered option</label>
+                        <select id="condition-decision" bind:value={selectedNode.condition.key}>
+                          <option value="">Choose a remembered option</option>
+                          {#each rememberedChoiceOptions as rememberedChoice}
+                            <option value={rememberedChoice.key}>{rememberedChoice.label}</option>
+                          {/each}
+                        </select>
+                      {:else if selectedNode.condition.type === 'playing-as'}
+                        <label for="condition-player-role">Story role</label>
+                        <select id="condition-player-role" bind:value={selectedNode.condition.key}>
+                          <option value="p1">Player 1</option>
+                          <option value="p2">Player 2</option>
+                        </select>
+                      {:else if selectedNode.condition.type === 'has-item'}
+                        <label for="condition-item">Item</label>
+                        <select id="condition-item" bind:value={selectedNode.condition.key}>
+                          <option value="">Choose an item created by this story</option>
+                          {#each knownStoryItems as item}
+                            <option value={item}>{item}</option>
+                          {/each}
+                        </select>
+                        {#if knownStoryItems.length === 0}
+                          <p class="inspector-help">Add an Item node that gives an item before using this condition.</p>
+                        {/if}
+                      {:else if selectedNode.condition.type === 'flag-equals'}
+                        <label for="condition-flag">Story flag</label>
+                        <select
+                          id="condition-flag"
+                          value={selectedNode.condition.key}
+                          on:change={setNodeConditionFlag}
+                        >
+                          <option value="">Choose a flag created by this story</option>
+                          {#each knownStoryFlags as flag}
+                            <option value={flag}>{flag}</option>
+                          {/each}
+                        </select>
+                        {#if knownStoryFlags.length === 0}
+                          <p class="inspector-help">Add a Story Flag node before using this condition.</p>
+                        {/if}
+                      {:else if selectedNode.condition.type === 'stat-at-least'}
+                        <label for="condition-stat">Player stat</label>
+                        <select id="condition-stat" bind:value={selectedNode.condition.key}>
+                          {#each characterStats as stat}
+                            <option value={stat}>{stat}</option>
+                          {/each}
+                        </select>
+                      {:else if selectedNode.condition.type.startsWith('relationship-')}
+                        <label for="condition-relationship">Relationship with</label>
+                        <select id="condition-relationship" bind:value={selectedNode.condition.key}>
+                          <option value="">Choose a configured relationship</option>
+                          {#each relationshipsForNode(selectedNode) as relationship}
+                            <option value={relationship.id}>{relationshipTargetName(relationship.id)}</option>
+                          {/each}
+                        </select>
+                        <label for="condition-relationship-comparison">Comparison</label>
+                        <select id="condition-relationship-comparison" bind:value={selectedNode.condition.type}>
+                          <option value="relationship-at-least">Is at least</option>
+                          <option value="relationship-at-most">Is at most</option>
+                        </select>
+                        {#if editingStory.relationships.length === 0}
+                          <p class="inspector-help">Configure a relationship in Story Relationships before checking one.</p>
+                        {/if}
+                      {/if}
+                      {#if selectedNode.condition.type === 'flag-equals'}
+                        <label for="condition-value">Comparison value</label>
+                        <select id="condition-value" bind:value={selectedNode.condition.value}>
+                          <option value="">Choose a value set by this story</option>
+                          {#each storyFlagValues(selectedNode.condition.key) as flagValue}
+                            <option value={flagValue}>{flagValue}</option>
+                          {/each}
+                        </select>
+                      {:else if selectedNode.condition.type === 'stat-at-least'}
+                        <label for="condition-value">Minimum stat value</label>
+                        <input id="condition-value" type="number" bind:value={selectedNode.condition.value}>
+                      {:else if selectedNode.condition.type.startsWith('relationship-')}
+                        <label for="condition-value">Relationship level</label>
+                        <select id="condition-value" bind:value={selectedNode.condition.value}>
+                          {#each relationshipLevelOptions as level}
+                            <option value={level.value}>{level.label} ({level.value > 0 ? '+' : ''}{level.value})</option>
+                          {/each}
+                        </select>
+                        <div class="effect-preview">
+                          <span>WHEN EVALUATED</span>
+                          <strong>
+                            If the relationship with {relationshipTargetName(String(selectedNode.condition.key || ''))}
+                            is {selectedNode.condition.type === 'relationship-at-most' ? 'at most' : 'at least'}
+                            {relationshipLevelOptions.find((level) => level.value === Number(selectedNode.condition.value))?.label ?? selectedNode.condition.value},
+                            follow the true branch.
+                          </strong>
+                        </div>
+                      {/if}
+                    {/if}
+
+                    {#if selectedNode.type === 'image'}
+                      <section class="image-property-group">
+                      <label for="image-upload">Story image</label>
+                      <div class="asset-actions">
+                        <label class="upload-button" for="image-upload">
+                          {imageUploading ? 'Uploading image…' : 'Upload image'}
+                        </label>
+                        <button type="button" on:click={() => openImageLibrary('image')}>Select from library</button>
+                      </div>
+                      <input
+                        id="image-upload"
+                        class="visually-hidden"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml"
+                        disabled={imageUploading}
+                        on:change={uploadImage}
+                      >
+                      {#if selectedNode.src}
+                        <div class="image-preview">
+                          <div class="story-image-frame">
+                            <img
+                              src={selectedNode.src}
+                              alt={selectedNode.logText || 'Story image preview'}
+                              style:object-position={`${selectedNode.imagePositionX ?? 50}% ${selectedNode.imagePositionY ?? 50}%`}
+                            >
+                          </div>
+                          <span>{selectedNode.src}</span>
+                          <div class="crop-controls">
+                            <label>
+                              <span>Move left/right</span>
+                              <input type="range" min="0" max="100" bind:value={selectedNode.imagePositionX}>
+                            </label>
+                            <label>
+                              <span>Move up/down</span>
+                              <input type="range" min="0" max="100" bind:value={selectedNode.imagePositionY}>
+                            </label>
+                          </div>
+                          <div class="color-property-control">
+                            <label class="image-color-control" for="image-border-color">
+                              <span>Terminal border color</span>
+                              <input
+                                id="image-border-color"
+                                type="color"
+                                bind:value={selectedNode.imageBorderColor}
+                              >
+                            </label>
+                            <button type="button" on:click={() => copyPropertyColor('image-border-color', selectedNode.imageBorderColor)}>
+                              {copiedColorKey === 'image-border-color' ? 'Copied' : `Copy ${selectedNode.imageBorderColor?.toUpperCase()}`}
+                            </button>
+                          </div>
+                          <button type="button" on:click={() => {
+                            rememberForUndo();
+                            selectedNode.src = '';
+                            refreshStory();
+                          }}>Remove image</button>
+                        </div>
+                      {/if}
+                      <label for="image-log-text">Log text</label>
+                      <textarea
+                        id="image-log-text"
+                        bind:value={selectedNode.logText}
+                        rows="3"
+                        placeholder="Describe what should appear in this cartridge's logs."
+                      ></textarea>
+                      </section>
+                    {/if}
+
+                    {#if selectedNode.type === 'ambience'}
+                      <label for="background-source">Background image path</label>
+                      <input id="background-source" bind:value={selectedNode.background} placeholder="/backgrounds/location.webp">
+                      <label for="music-source">Music path</label>
+                      <input id="music-source" bind:value={selectedNode.music} placeholder="/audio/music/theme.mp3">
+                      <label for="sound-source">Sound effect path</label>
+                      <input id="sound-source" bind:value={selectedNode.sound} placeholder="/audio/sounds/door.mp3">
+                      <p class="inspector-warning">Legacy atmosphere node. New stories should use separate Music and Sound effect companions.</p>
+                    {/if}
+
+                    {#if selectedNode.type === 'audio'}
+                      <label for="audio-kind">Audio type</label>
+                      <select id="audio-kind" value={selectedNode.audioKind} on:change={setAudioKind}>
+                        <option value="music">Music</option>
+                        <option value="sound">Sound effect</option>
+                      </select>
+                      <span class="inspector-label">Selected audio</span>
+                      <p class="inspector-help">
+                        {selectedNode.audioKind === 'sound'
+                          ? selectedNode.sound || 'No sound selected.'
+                          : selectedNode.music || 'No music selected.'}
+                      </p>
+                      <button type="button" on:click={openSelectedAudioLibrary}>
+                        Select from audio library
+                      </button>
+                      <div class="field-grid">
+                        <div>
+                          <label for="audio-id">Track ID</label>
+                          <input id="audio-id" bind:value={selectedNode.audioId}>
+                        </div>
+                        <div>
+                          <label for="audio-layer">Layer</label>
+                          <input id="audio-layer" type="number" min="1" max="10" bind:value={selectedNode.audioLayer}>
+                        </div>
+                        <div>
+                          <label for="audio-volume">Volume</label>
+                          <input id="audio-volume" type="range" min="0" max="1" step="0.05" bind:value={selectedNode.audioVolume}>
+                          <span>{Math.round(Number(selectedNode.audioVolume ?? 1) * 100)}%</span>
+                        </div>
+                        <div>
+                          <label for="audio-fade-in">Fade in seconds</label>
+                          <input id="audio-fade-in" type="number" min="0" max="30" step="0.1" bind:value={selectedNode.fadeInSeconds}>
+                        </div>
+                        <div>
+                          <label for="audio-fade-out">Natural fade out seconds</label>
+                          <input id="audio-fade-out" type="number" min="0" max="30" step="0.1" bind:value={selectedNode.fadeOutSeconds}>
+                        </div>
+                      </div>
+                      <label class="choice-disabled-toggle">
+                        <input type="checkbox" bind:checked={selectedNode.audioLoop}>
+                        Loop until stopped
+                      </label>
+                      <label class="choice-disabled-toggle">
+                        <input type="checkbox" bind:checked={selectedNode.audioBoomerang}>
+                        Boomerang playback
+                      </label>
+                      <p class="inspector-help">
+                        Boomerang plays forward and then backward. With Loop enabled,
+                        it alternates forward and backward until a Stop Audio node runs.
+                      </p>
+                      <label for="audio-range-mode">Playback duration</label>
+                      <select id="audio-range-mode" value={selectedNode.audioRangeMode} on:change={setAudioRangeMode}>
+                        <option value="full">Full song / sound</option>
+                        <option value="partial">Partial segment</option>
+                      </select>
+                      {#if selectedNode.audioRangeMode === 'partial'}
+                        <div class="audio-segment-editor">
+                          <label>
+                            <span>Start second</span>
+                            <div>
+                              <input
+                                type="range"
+                                min="0"
+                                max={Math.max(1, Number(selectedNode.audioDurationSeconds ?? 300))}
+                                step="0.1"
+                                bind:value={selectedNode.audioStartSeconds}
+                              >
+                              <input type="number" min="0" step="0.1" bind:value={selectedNode.audioStartSeconds}>
+                            </div>
+                          </label>
+                          <label>
+                            <span>Stop second</span>
+                            <div>
+                              <input
+                                type="range"
+                                min="0"
+                                max={Math.max(1, Number(selectedNode.audioDurationSeconds ?? 300))}
+                                step="0.1"
+                                bind:value={selectedNode.audioStopSeconds}
+                              >
+                              <input type="number" min="0" step="0.1" bind:value={selectedNode.audioStopSeconds}>
+                            </div>
+                          </label>
+                          <small>
+                            {selectedNode.audioDurationSeconds
+                              ? `Detected duration: ${selectedNode.audioDurationSeconds}s`
+                              : 'Preview the selected file in the library once to detect its duration.'}
+                          </small>
+                        </div>
+                      {/if}
+                      <p class="inspector-help">
+                        Audio overlaps by default. IDs target one track; layers let a Stop Audio node control a music group.
+                      </p>
+                    {/if}
+
+                    {#if selectedNode.type === 'stop-audio'}
+                      <fieldset>
+                        <legend>Audio to stop</legend>
+                        <label class="choice-disabled-toggle">
+                          <input type="checkbox" bind:checked={selectedNode.stopMusic}>
+                          Music
+                        </label>
+                        <label class="choice-disabled-toggle">
+                          <input type="checkbox" bind:checked={selectedNode.stopSounds}>
+                          Sound effects
+                        </label>
+                      </fieldset>
+                      {#if selectedNode.stopMusic}
+                      <label for="stop-music-ids">Track IDs to stop</label>
+                      <input
+                        id="stop-music-ids"
+                        value={(selectedNode.stopMusicIds ?? []).join(', ')}
+                        placeholder="Leave blank to use layers or stop all"
+                        on:input={setStopMusicIds}
+                      >
+                      <fieldset>
+                        <legend>Layers to stop</legend>
+                        <div class="audio-layer-grid">
+                          {#each Array.from({ length: 10 }, (_, index) => index + 1) as layer}
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={(selectedNode.stopMusicLayers ?? []).includes(layer)}
+                                on:change={(event) => toggleStopMusicLayer(layer, event.currentTarget.checked)}
+                              >
+                              {layer}
+                            </label>
+                          {/each}
+                        </div>
+                      </fieldset>
+                      {/if}
+                      <label for="audio-fade-out">Fade out seconds</label>
+                      <input id="audio-fade-out" type="number" min="0" max="30" step="0.1" bind:value={selectedNode.fadeOutSeconds}>
+                      <p class="inspector-help">
+                        With no IDs or layers selected, every music track stops. Selected IDs and layers are combined.
+                      </p>
+                    {/if}
+
+                    {#if selectedNode.type === 'minigame'}
+                      <label for="minigame-id">Minigame</label>
+                      <select id="minigame-id" value={selectedNode.minigameId} on:change={setMinigameId}>
+                        <option value="netrunners">NetRunners</option>
+                        <option value="billywig">Billywig</option>
+                        <option value="pigz">Pigz</option>
+                        <option value="trace-race">TracerT</option>
+                        <option value="packet-war">Packettack</option>
+                        <option value="lo-hi">Lo-Hi</option>
+                        <option value="mastermind">Cipher</option>
+                        <option value="chopsticks">Overclock</option>
+                        <option value="firewall-auction">Breach</option>
+                        <option value="drone-relay">Drone Relay</option>
+                        <option value="kaptain">Kaptain</option>
+                      </select>
+                      <p class="inspector-help">
+                        Route wins, losses, supported draws, and early exits independently.
+                        Outcomes are evaluated from Player 1’s perspective for shared multiplayer nodes.
+                      </p>
+                    {/if}
                   {/if}
-                  </section>
+                {/key}
+                {#if hasScript && !inspectorExpanded && ['write', 'buttons'].includes(currentTab)}
+                  <div class="inline-preview">
+                    <ScriptPreview node={selectedNode} speaker={scriptSpeaker} portrait={scriptPortrait} position={scriptPosition} />
+                  </div>
                 {/if}
-              </section>
-            {/if}
+              </div>
+              {#if hasScript && inspectorExpanded}
+                <div class="terminal-preview-pane">
+                  <ScriptPreview node={selectedNode} speaker={scriptSpeaker} portrait={scriptPortrait} position={scriptPosition} />
+                </div>
+              {/if}
+            </div>
 
-            <div class="inspector-delete-zone">
-              <button class="danger-button" type="button" on:click={deleteSelectedNode}>
-                Delete node
+            <footer class="inspector-modal-footer">
+              <button class="delete-script" type="button" on:click={deleteSelectedNode}>
+                <Trash2 size={15} /> Delete node
               </button>
-            </div>
-            </div>
-
-            {#if inspectorExpanded}
-              <footer class="inspector-modal-footer">
-                <button class="inspector-modal-close" type="button" on:click={closeExpandedInspector}>
-                  Close
-                </button>
-              </footer>
-            {/if}
+              {#if inspectorExpanded}
+                <button class="inspector-modal-close" type="button" on:click={closeExpandedInspector}>Close</button>
+              {/if}
+            </footer>
           {:else}
             <p class="empty-inspector">Select a node from the flow canvas.</p>
           {/if}

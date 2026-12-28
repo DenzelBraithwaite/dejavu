@@ -115,6 +115,16 @@
       status: 'V2 READY',
       artwork: 'drone-relay',
       modes: ['singleplayer', 'multiplayer']
+    },
+    {
+      id: 'kaptain',
+      title: 'Kaptain',
+      description: 'Read the omens, command your crew and survive three haunted seas.',
+      playerCount: 2,
+      playerLabel: '1–2 PLAYERS',
+      status: 'V1 READY',
+      artwork: 'kaptain',
+      modes: ['singleplayer', 'multiplayer']
     }
   ];
 
@@ -209,6 +219,8 @@
                 <div class="firewall-bid firewall-bid--defense"><small>DEF</small><strong>2</strong></div>
                 <div class="firewall-reserve">RESERVE 4</div>
               </div>
+            {:else if minigame.artwork === 'kaptain'}
+              <img src="/media/minigames/kaptain.svg" alt="">
             {:else if minigame.artwork === 'drone-relay'}
               <div class="drone-preview">
                 <div class="drone-grid">

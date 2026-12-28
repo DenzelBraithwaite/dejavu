@@ -3,6 +3,7 @@ import type { CampaignState } from './campaign';
 import type { PlayerId } from './session';
 
 export type MinigameId =
+  | 'kaptain'
   | 'netrunners'
   | 'billywig'
   | 'pigz'
@@ -19,6 +20,7 @@ export type MinigameSession = {
 };
 
 const gameIds: MinigameId[] = [
+  'kaptain',
   'netrunners',
   'billywig',
   'pigz',

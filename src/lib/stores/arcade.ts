@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 import type { PlayerId } from './session';
 
 export type ArcadeGameId =
+  | 'kaptain'
   | 'lo-hi'
   | 'mastermind'
   | 'chopsticks'

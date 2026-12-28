@@ -6,6 +6,7 @@
   import DroneRelay from '../lib/components/DroneRelay.svelte';
   import FirewallAuction from '../lib/components/FirewallAuction.svelte';
   import Journal from '../lib/components/Journal.svelte';
+  import Kaptain from '../lib/components/Kaptain.svelte';
   import LoHi from '../lib/components/LoHi.svelte';
   import Mastermind from '../lib/components/Mastermind.svelte';
   import MinigameLibrary from '../lib/components/MinigameLibrary.svelte';
@@ -34,6 +35,7 @@
   <Chopsticks />
   <FirewallAuction />
   <DroneRelay />
+  <Kaptain />
   <Pigz />
   <TraceRace />
   <PacketWar />
