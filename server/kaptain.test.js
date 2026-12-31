@@ -56,14 +56,14 @@ test('All clues have distinct orders and every chapter draws its five creatures 
     for (const { costs, explanation } of enemy.situations) {
       const losses = Object.values(costs);
 
-      assert.deepEqual(Object.keys(costs), enemy.orders);
+      assert.equal(Object.keys(costs).length, 4);
       assert.ok(losses.every((value) => Number.isInteger(value) && value >= 0));
       assert.ok(losses.includes(0) && Math.max(...losses) > 0);
       assert.ok(explanation);
     }
 
     assert.equal(new Set(enemy.orders).size, 4);
-    assert.equal(new Set(enemy.situations.map(({ clue }) => clue)).size, 4);
+    assert.equal(new Set(enemy.situations.map(({ clue }) => clue)).size, enemy.situations.length);
   }
 
   const { game, act, sessions } = voyage(['p2']);
@@ -224,7 +224,7 @@ test('Every riddle has a matching illustration and text alternative', () => {
     }
   }
 
-  assert.equal(scenes.size, 72);
+  assert.equal(scenes.size, 73);
 });
 
 test('Every sighting has distinct safe and dangerous endings', () => {
@@ -261,4 +261,28 @@ test('Each captain gets their own ending only after both orders are sealed', () 
   assert.equal(report.explanation, undefined);
   assert.deepEqual(report.results.p1, { lost: 0 });
   assert.equal(report.results.p2.narrative, story.danger);
+});
+
+test('Rusalka rewards need and calls out greed only when her offer is taken', () => {
+  const rusalka = chapters.flat().find((enemy) => enemy.name === 'Rusalka');
+  const take = 'Take her leak-sealing fibers';
+  const repair = 'Use your own repair supplies';
+
+  for (const scene of ['fiber', 'stocked']) {
+    const { game, act } = voyage(['p1', 'p2']);
+    const situation = rusalka.situations.find((item) => item.scene === scene);
+
+    act('p1', 'ship', { ship: 2 });
+    act('p2', 'ship', { ship: 2 });
+    game.encounter = { ...situation, options: Object.keys(situation.costs) };
+    act('p1', 'order', { order: take });
+    act('p2', 'order', { order: repair });
+
+    const { p1, p2 } = game.report.results;
+
+    assert.equal(p1.safe, scene === 'fiber');
+    assert.equal(p2.safe, scene === 'stocked');
+    assert.equal(p1.narrative.includes('Greedy captain'), scene === 'stocked');
+    assert.doesNotMatch(p2.narrative, /Greedy captain/);
+  }
 });

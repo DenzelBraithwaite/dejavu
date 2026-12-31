@@ -1,8 +1,8 @@
 // Losses follow the four printed orders. Zero means safe. A raid always spares the captain.
 function creature(name, sighting, fieldNotes, orders, ...situations) {
   // Attach costs before shuffling so a button always carries its own consequence.
-  const variants = situations.map(({ losses, ...details }) => {
-    const costs = Object.fromEntries(orders.map((order, index) => [order, losses[index]]));
+  const variants = situations.map(({ losses, choices = orders, ...details }) => {
+    const costs = Object.fromEntries(choices.map((order, index) => [order, losses[index]]));
 
     return { ...details, costs };
   });
@@ -16,6 +16,27 @@ function wreck(scene, description, clue, losses, explanation) {
 
 function raid(scene, description, clue, losses, explanation) {
   return { scene, description, clue, losses, explanation, lethal: false };
+}
+
+// Both locker variants offer the same buttons. Only the supplies aboard change.
+const repairChoices = [
+  'Use your own repair supplies',
+  'Clear the steering blade with a hook',
+  'Take her leak-sealing fibers',
+  'Close the cargo hatch'
+];
+const offer = 'She points below the waterline. She holds out oakum, a bundle of fibers sailors press into gaps between wooden boards. Water is seeping through one such gap.';
+
+function repairOffer(stocked) {
+  const situation = stocked
+    ? raid('stocked', 'The woman offers fibers beside a leak. Matching bundles fill the locker.',
+        `${offer} Your repair locker is full of oakum.`,
+        [0, 12, 24, 18], 'Your crew already has enough oakum.')
+    : raid('fiber', 'The woman offers fibers beside a leak. The locker is empty.',
+        `${offer} Your repair locker is empty.`,
+        [18, 12, 0, 18], 'She brought the packing needed to plug the leak.');
+
+  return { ...situation, choices: repairChoices };
 }
 
 export const chapters = [
@@ -93,9 +114,8 @@ export const chapters = [
       raid('hair', 'Long strands wind around the steering blade at the back of the ship.',
         'The wheel kicks back. The more you fight it, the tighter it gets. A comb hauled up from behind the ship comes back tangled in wet hair.',
         [18, 0, 12, 12], 'Unwinding the hair frees the steering gear.'),
-      raid('fiber', 'The woman offers a bundle of fibers beside a leaking gap between planks.',
-        'She points below the waterline. She holds out oakum, a bundle of fibers sailors press into gaps between wooden boards. Water is seeping through one such gap. Your repair locker is empty.',
-        [18, 12, 0, 18], 'She brought the packing needed to plug the leak.'),
+      repairOffer(false),
+      repairOffer(true),
       wreck('hatch', 'A trail of wet footprints runs to an open cargo door in the deck.',
         'The sea is calm, yet every wet footprint she leaves spills another bucket of water. The trail ends at the open cargo hatch.',
         [24, 16, 16, 0], 'Closing the hatch keeps the flood out of the hold.')

@@ -37,7 +37,7 @@ function encounter(creature, chapter, boss = false) {
     scene,
     description,
     clue,
-    options: shuffle(creature.orders),
+    options: shuffle(Object.keys(costs)),
     costs,
     chapter: chapter + 1,
     sea: seas[chapter],
@@ -103,7 +103,7 @@ function resolveOrders(state) {
       order,
       safe,
       lost: before - captain.crew,
-      narrative: safe ? story.safe : story.danger
+      narrative: story.byOrder?.[order] ?? (safe ? story.safe : story.danger)
     };
 
     if (captain.crew > 0) {

@@ -96,6 +96,14 @@ export const outcomes = {
     danger: 'You wave her away. She shrugs and walks down the steps into the sea. A plank gives way beneath your boots, and water floods the lower deck.'
   },
 
+  stocked: {
+    safe: 'You pull a bundle from your locker and pack the gap. “Good,” she says, tucking hers under her arm. “There’s another ship coming.”',
+    danger: 'A second plank splits. The woman slips beneath the waves as the rush of water tears through the lower deck.',
+    byOrder: {
+      'Take her leak-sealing fibers': 'She catches you reaching for the bundle. “A whole locker full, and you’d still take my last handful? Greedy captain!” She yanks the threads. Every seam in the ship pulls open at once.'
+    }
+  },
+
   hatch: {
     safe: 'The hatch slams shut. A whole river crashes onto the lid and runs harmlessly over the sides, leaving a single wet footprint.',
     danger: 'The footprints reach the opening. A waterfall thunders into the cargo room and sweeps the watch away.'

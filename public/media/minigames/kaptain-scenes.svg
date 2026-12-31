@@ -305,7 +305,7 @@
     <path d="M76 78Q95 150 184 129q22-19-21 1" stroke="#ff91cd" stroke-width="2" fill="none"/>
     <path d="M76 83Q95 150 184 136q22-19-21 1" stroke="#ff91cd" stroke-width="2" fill="none"/>
   </symbol>
-  <symbol id="scene-fiber" viewBox="0 0 360 160" color="#f4daf4">
+  <symbol id="repair-offer" viewBox="0 0 360 160" color="#f4daf4">
     <use href="#sea"/>
     <path d="M18 82H89V99H111V117H133V135H155" stroke="#70f2ff" stroke-width="4" fill="none"/>
     <use href="#spirit" transform="translate(64 106)"/>
@@ -317,6 +317,15 @@
     <path d="M88 75q22-15 44 0t39 0" stroke="#ffce82" stroke-width="2" fill="none"/>
     <path d="M88 79q22-15 44 0t39 0" stroke="#ffce82" stroke-width="2" fill="none"/>
     <path d="M88 83q22-15 44 0t39 0" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-fiber" viewBox="0 0 360 160">
+    <use href="#repair-offer"/>
+    <path d="M279 45V20H340V45L348 81H271ZM279 45H340" fill="#10142b" stroke="#c2a3e5"/>
+  </symbol>
+  <symbol id="scene-stocked" viewBox="0 0 360 160">
+    <use href="#scene-fiber"/>
+    <path d="M282 54H338M280 60H340M279 66H341M278 72H342" stroke="#ffce82" stroke-width="4"/>
+    <path d="M306 51V75M313 51V75" stroke="#9a574e" stroke-width="3"/>
   </symbol>
   <symbol id="scene-hatch" viewBox="0 0 360 160" color="#f4daf4">
     <use href="#sea"/>
