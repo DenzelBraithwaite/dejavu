@@ -10,6 +10,7 @@ import {
   voteArcadeRematch
 } from './arcadeSessions.js';
 import { bosses, chapters } from './kaptainEncounters.js';
+import { outcomes } from './kaptainOutcomes.js';
 
 function voyage(players) {
   const sessions = createArcadeSessions();
@@ -223,4 +224,33 @@ test('Every riddle has a matching illustration and text alternative', () => {
   }
 
   assert.equal(scenes.size, 72);
+});
+
+test('Every sighting has distinct safe and dangerous endings', () => {
+  for (const creature of [...chapters.flat(), ...bosses]) {
+    for (const { scene } of creature.situations) {
+      assert.ok(outcomes[scene]?.safe.trim(), scene);
+      assert.ok(outcomes[scene]?.danger.trim(), scene);
+      assert.notEqual(outcomes[scene].safe, outcomes[scene].danger);
+    }
+  }
+});
+
+test('Each captain gets their own ending only after both orders are sealed', () => {
+  const { game, act, sessions } = voyage(['p1', 'p2']);
+
+  act('p1', 'ship', { ship: 0 });
+  act('p2', 'ship', { ship: 2 });
+
+  const story = outcomes[game.encounter.scene];
+
+  act('p1', 'order', { order: safeOrder(game) });
+
+  const pending = JSON.stringify(getArcadeSnapshot(sessions, 'kaptain', 'p2'));
+
+  assert.ok(!pending.includes(story.safe));
+  assert.ok(!pending.includes(story.danger));
+  act('p2', 'order', { order: wrongOrder(game) });
+  assert.equal(game.report.results.p1.narrative, story.safe);
+  assert.equal(game.report.results.p2.narrative, story.danger);
 });

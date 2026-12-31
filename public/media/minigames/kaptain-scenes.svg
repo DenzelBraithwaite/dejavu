@@ -682,29 +682,24 @@
   </symbol>
   <symbol id="scene-flee" viewBox="0 0 360 160" color="#191332">
     <use href="#sea"/>
-    <path d="M0 131Q42 99 92 131T190 131T290 131T390 131V160H0Z" stroke="#7766a7" stroke-width="1" fill="#222047"/>
-    <use href="#print" transform="translate(119 96) rotate(-90)"/>
-    <use href="#print" transform="translate(148 109) rotate(-90)"/>
-    <use href="#print" transform="translate(177 96) rotate(-90)"/>
-    <use href="#print" transform="translate(206 109) rotate(-90)"/>
-    <use href="#fox" transform="translate(48 101) scale(0.8 0.8)"/>
-    <use href="#sailor" transform="translate(223 92)"/>
+    <path d="M0 114Q180 107 360 114V142Q180 150 0 142Z" stroke="#ddac84" fill="#865678"/>
+    <path d="M37 118V51H48V118Z" stroke="#ffd9a2" fill="#7d4e59"/>
+    <path d="M43 86H141" stroke="#ffce82" stroke-width="5" stroke-dasharray="6 3"/>
+    <use href="#fox" transform="translate(148 113) scale(0.94)"/>
+    <path d="M180 38V122" stroke="#baa8df" stroke-dasharray="3 6"/>
+    <use href="#sailor" transform="translate(287 114)"/>
     <text x="26" y="32" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">W</text>
     <text x="334" y="32" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">E</text>
-    <path d="M195 87l-31-16m24 17l-32-2" stroke="#ffce82" stroke-width="2" fill="none"/>
   </symbol>
   <symbol id="scene-hunt" viewBox="0 0 360 160" color="#191332">
     <use href="#sea"/>
-    <path d="M0 131Q42 99 92 131T190 131T290 131T390 131V160H0Z" stroke="#7766a7" stroke-width="1" fill="#222047"/>
-    <use href="#print" transform="translate(119 96) rotate(-90)"/>
-    <use href="#print" transform="translate(148 109) rotate(-90)"/>
-    <use href="#print" transform="translate(177 96) rotate(-90)"/>
-    <use href="#print" transform="translate(206 109) rotate(-90)"/>
-    <use href="#sailor" transform="translate(223 92)"/>
-    <use href="#sailor" transform="translate(305 89) scale(0.86 0.86)"/>
+    <path d="M0 114Q180 107 360 114V142Q180 150 0 142Z" stroke="#ddac84" fill="#865678"/>
+    <path d="M198 118V43L228 52L198 61" stroke="#ffce82" fill="#af5275"/>
+    <use href="#sailor" transform="translate(244 114)"/>
+    <path d="M258 94L278 72L273 87Z" fill="#dbfaff" stroke="#dbfaff"/>
+    <use href="#sailor" transform="translate(315 114) scale(0.86)"/>
     <text x="26" y="32" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">W</text>
     <text x="334" y="32" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">E</text>
-    <path d="M195 87l-31-16m24 17l-32-2" stroke="#ffce82" stroke-width="2" fill="none"/>
   </symbol>
   <symbol id="scene-climb" viewBox="0 0 360 160" color="#191332">
     <use href="#sea"/>

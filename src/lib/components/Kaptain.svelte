@@ -190,13 +190,19 @@
               </div>
             {/if}
           {:else if game.report}
+            {@const outcome = game.report.results[player]}
             {#if finished}
               <h2>{game.winner === 'tie' ? 'Draw' : game.winner === player ? 'Victory' : 'Lost at sea'}</h2>
             {:else}
-              <h2>{game.report.results[player].safe ? 'Unscathed' : 'Wrong call'}</h2>
+              <h2>{outcome.safe ? 'Unscathed' : 'Wrong call'}</h2>
             {/if}
-            <p>{enemy.name} · {enemy.clue}</p>
-            <p>{game.report.explanation}</p>
+            <small>{enemy.name} · {outcome.order}</small>
+            <p class="clue narrative">{outcome.narrative}</p>
+            <details>
+              <summary>{outcome.safe ? 'Why it worked' : 'What went wrong'}</summary>
+              <p>{enemy.clue}</p>
+              <p>{game.report.explanation}</p>
+            </details>
             <p class="answer">{game.report.safeOrders.length === 1 ? 'Safe order' : 'Safe orders'} — {game.report.safeOrders.join(' · ')}</p>
             {#each versus ? [player, rival] : [player] as id}
               {@const result = game.report.results[id]}
@@ -337,6 +343,11 @@
     margin: 0;
     font-size: 1.13rem;
     color: #f4f6ff;
+  }
+
+  .narrative {
+    margin-block: 12px;
+    max-width: 65ch;
   }
 
   .alert {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { bosses, chapters } from './kaptainEncounters.js';
+import { outcomes } from './kaptainOutcomes.js';
 
 const fleet = [
   { name: 'Git Rebase', crew: 90, ability: 'Whenever only the captain remains, hire 10 sailors for free.' },
@@ -84,7 +85,8 @@ function sail(state) {
 }
 
 function resolveOrders(state) {
-  const { costs, explanation, lethal, boss, options } = state.encounter;
+  const { scene, costs, explanation, lethal, boss, options } = state.encounter;
+  const story = outcomes[scene];
   const results = {};
   const survivors = [];
 
@@ -95,7 +97,15 @@ function resolveOrders(state) {
     // A raid targets sailors. A shipwreck can take the captain as well.
     captain.crew = Math.max(lethal ? 0 : 1, before - costs[order]);
 
-    results[id] = { order, safe: costs[order] === 0, lost: before - captain.crew };
+    // A lone captain may survive a dangerous order without losing anyone.
+    const safe = costs[order] === 0;
+
+    results[id] = {
+      order,
+      safe,
+      lost: before - captain.crew,
+      narrative: safe ? story.safe : story.danger
+    };
 
     if (captain.crew > 0) {
       survivors.push(id);
