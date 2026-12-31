@@ -28,11 +28,13 @@ function shuffle(items) {
 }
 
 function encounter(creature, chapter, boss = false) {
-  const { clue, costs, explanation, lethal } = shuffle(creature.situations)[0];
+  const { scene, description, clue, costs, explanation, lethal } = shuffle(creature.situations)[0];
 
   return {
     name: creature.name,
     sighting: creature.sighting,
+    scene,
+    description,
     clue,
     options: shuffle(creature.orders),
     costs,

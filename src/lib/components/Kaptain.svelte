@@ -168,7 +168,12 @@
           <small>Chapter {enemy.chapter} / {enemy.sea} · {enemy.boss ? 'Final boss' : game.turn + ' of 16'}</small>
           {#if game.phase === 'orders'}
             <h2>{enemy.name}</h2>
-            <p class="clue">{enemy.sighting} {enemy.clue}</p>
+            <div class="sighting">
+              <svg viewBox="0 0 360 160" role="img" aria-label={enemy.description} fill="none" stroke="#85e7ea" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use href={`/media/minigames/kaptain-scenes.svg#scene-${enemy.scene}`} />
+              </svg>
+              <p class="clue">{enemy.sighting} {enemy.clue}</p>
+            </div>
             <p class:alert={enemy.lethal}>Maximum loss · {enemy.loss} people. {enemy.lethal ? 'Captain at risk.' : 'Captain spared.'}</p>
             {#if game.submitted.includes(player)}
               <p role="status">Order sealed. Waiting for your rival…</p>
@@ -312,7 +317,24 @@
     margin: 14px 0;
   }
 
+  .sighting {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 20px;
+
+    svg {
+      display: block;
+      width: 100%;
+      aspect-ratio: 9 / 4;
+      border: 1px solid #67588f;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+  }
+
   .clue {
+    margin: 0;
     font-size: 1.13rem;
     color: #f4f6ff;
   }
@@ -417,6 +439,16 @@
   }
 
   @media (max-width: 900px) {
+    .sighting {
+      grid-template-columns: 1fr;
+      gap: 12px;
+
+      svg {
+        max-width: 360px;
+        margin-inline: auto;
+      }
+    }
+
     .fleet, .orders, .welcome {
       grid-template-columns: 1fr;
     }

@@ -1,0 +1,932 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 160" fill="none" stroke="#85e7ea" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0a1231"/>
+      <stop offset=".64" stop-color="#49336d"/>
+      <stop offset="1" stop-color="#f29391"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#196586"/>
+      <stop offset="1" stop-color="#091532"/>
+    </linearGradient>
+    <g id="night">
+      <path fill="url(#sky)" stroke="none" d="M0 0H360V160H0Z"/>
+      <path stroke="#e5cdff" d="M24 22h4m-2-2v4m80 8h1m18-17h1m84 14h3m-1-2v4m80-13h2m43 22h1M62 60h1m210-9h1"/>
+      <path stroke="#bf92dc" opacity=".45" d="M0 73h72l10-6h34m148 12h96M10 81h30m255-49h43"/>
+    </g>
+    <g id="sea">
+      <use href="#night"/>
+      <path fill="url(#water)" d="M-2 102Q30 96 60 102T120 102T180 102T240 102T300 102T362 102V162H-2Z"/>
+      <path opacity=".55" d="M12 112h36m7 6h16m30 17h43m-12-6h24m126-15h43m-33 7h14m-62 21h20m-230 0h20m25-16h9"/>
+    </g>
+    <g id="deck">
+      <use href="#night"/>
+      <path fill="#172041" d="M0 118H360V161H0Z"/>
+      <path stroke="#6e7397" d="M0 133H360M0 153H360M21 118L0 151M98 118L80 160M180 118V160M262 118L280 160M339 118L360 151"/>
+      <path stroke="#cb99cf" d="M0 90H360M12 90V118M348 90V118"/>
+    </g>
+    <g id="ship">
+      <path fill="#111833" d="M-58-23H59L39 0H-38Z"/>
+      <path d="M-44-14H46M-6-23V-90M-40-78H28"/>
+      <path fill="#557bac" d="M-34-78Q-18-59-38-35H24Q42-56 24-78Z"/>
+      <path fill="#ac8ed6" d="M-42-36L-9-76V-36ZM31-71L53-32H34Q44-52 31-71Z"/>
+      <path stroke="#ffce88" d="M-28-7h4m14 0h4m14 0h4m14 0h4"/>
+    </g>
+    <g id="sailor">
+      <path fill="#162044" d="M-10-4L-7-37Q0-44 7-37L10-4H4L0-21L-4-4Z"/>
+      <path d="M-7-36L-15-20M7-36L15-20M-4-3H-12M4-3H12"/>
+      <circle cy="-48" r="8" fill="#ffd399" stroke="#ffd399"/>
+      <path stroke="#282147" stroke-width="4" d="M-8-51H8"/>
+      <path stroke="#ffe4b6" d="M-10-54H10"/>
+    </g>
+    <g id="spirit">
+      <path fill="#302049" stroke="#ef9bef" d="M-28 0Q-17-24-23-46C-35-94 31-101 22-48Q13-22 28 0Z"/>
+      <path fill="#ca8cc5" stroke="#ffd5b2" d="M-13-58L2-70L14-56Q9-29 0-31Q-11-36-13-58Z"/>
+      <path stroke="#281637" d="M-9-52l6 2m12-2l-6 2"/>
+      <path stroke="#ef9bef" d="M-17-62Q-12-32-32-18M16-73Q35-37 31-22M-12-24L0-11L12-24"/>
+    </g>
+    <g id="snake">
+      <use href="#spirit"/>
+      <path stroke="#77efbd" stroke-width="5" d="M-15-68Q-43-70-33-86T-44-97M0-79Q-22-101-6-104T-2-116M12-74Q31-78 22-92T37-99M20-62Q43-77 47-62"/>
+      <path stroke="#ffdd85" stroke-width="7" d="M-45-97h-3m46-19h3m36 17h3m7 37h3"/>
+    </g>
+    <g id="pony">
+      <path fill="currentColor" stroke="#f5cefa" d="M-25 0Q-8-14-13-34L-25-55L-9-49L-6-62L4-47L31-24Q34-13 21-14L5-21L14 0Z"/>
+      <path stroke="#ffb4da" d="M-16-42Q-32-36-29-23T-38-5M-18-33L-22-14"/>
+      <circle cx="5" cy="-36" r="2.6" fill="#2e2254" stroke="#f69e89"/>
+    </g>
+    <g id="fox">
+      <path fill="#d67251" stroke="#ffd38b" d="M-28-57L-8-43H8L28-57L22-30L26-19L0 0L-26-19L-22-30Z"/>
+      <path fill="#f6d4a5" d="M-21-21L0-12L21-21L0 0Z"/>
+      <path stroke="#2e1731" stroke-width="4" d="M-15-30l7 4m23-4l-7 4M-3-9h6"/>
+    </g>
+    <g id="fire">
+      <path fill="#47cfff" stroke="#b3faff" d="M0 0C-22-8 3-19-4-33Q8-25 5-15L11-20Q18-5 0 0Z"/>
+      <path stroke="white" d="M0-6q-4-3 2-10"/>
+    </g>
+    <g id="sound" stroke="#ffcb80" stroke-width="3">
+      <path d="M0-7Q7 0 0 7M7-14Q20 0 7 14M15-21Q33 0 15 21"/>
+    </g>
+    <g id="barrel">
+      <path fill="#673b55" stroke="#fbc498" d="M-15 0Q-23-22-15-46H15Q23-22 15 0Z"/>
+      <path d="M-17-9H17M-17-36H17M0-9V-36"/>
+    </g>
+    <g id="moon">
+      <circle r="18" fill="#ffdfac" stroke="#ffe3e3"/>
+      <path stroke="#d68285" d="M-17 6H17M-14 11H14"/>
+    </g>
+    <g id="bed">
+      <path fill="#6272a1" d="M-44-22H43V-9H-44Z"/>
+      <path d="M-44 0V-41M43 0V-26"/>
+      <circle cx="-31" cy="-31" r="8" fill="#ffc896"/>
+      <path fill="#295375" d="M-21-22Q-14-49 34-22Z"/>
+    </g>
+    <g id="drop">
+      <path fill="#51dcff" d="M0-16Q-12 0 0 0Q12 0 0-16Z"/>
+    </g>
+    <g id="whirl">
+      <path d="M-45-9Q-65-26 8-24C77-22 69 1-9-3C-60-5-43-18 6-17Q50-15 4-10L-10-10M-33 2L-6 18L30 2"/>
+    </g>
+    <g id="anchor">
+      <circle cy="-31" r="5"/>
+      <path d="M0-26V-1M-10-21H10M-16-13Q0 11 16-13M-16-6V-15L-9-12M16-6V-15L9-12"/>
+    </g>
+    <g id="tree">
+      <path stroke="#80e1c6" fill="#145264" d="M0-91L-20-57H-12L-29-34H-20L-36-13H36L20-34H29L12-57H20Z"/>
+      <path d="M0-61V0M-11-41L0-33L11-41"/>
+    </g>
+    <g id="compass">
+      <circle r="29" fill="#191d44" stroke="#ffe3af"/>
+      <circle r="23"/>
+      <path fill="#ffa396" d="M-19 13L-3-4L19-13L3 4Z"/>
+      <path d="M0-28v6M0 28v-6M-28 0h6M28 0h-6"/>
+    </g>
+    <g id="leg">
+      <path fill="#cb7646" stroke="#ffcf81" d="M-16-89L-11-35L-15-3H34Q34-16 11-20L16-85Z"/>
+      <path stroke="#ffde9f" d="M-11-35H13M-14-44H14M1-76V-48M-13-10H23"/>
+    </g>
+    <g id="print" fill="#ffc599" stroke="none">
+      <ellipse ry="8" rx="4"/><circle cy="12" r="3"/>
+    </g>
+    <g id="door">
+      <path fill="#17172e" stroke="#968fce" d="M-42 0V-104H42V0Z"/>
+      <path d="M-35-3V-97H35V-3M-15-68H15V-59H-15Z"/>
+      <circle cx="25" cy="-41" r="4" fill="#ffce83"/>
+    </g>
+    <g id="cradle">
+      <path fill="#844762" stroke="#ffc490" d="M-39-38H39L28-11H-28Z"/>
+      <path stroke="#ffc490" d="M-21-11V-5M21-11V-5M-42-11Q0 10 42-11M-16-32V-18M0-32V-18M16-32V-18"/>
+    </g>
+    <g id="cannon">
+      <path fill="#29274d" d="M-9-18L58-22V-8L-9-5Z"/>
+      <circle r="11" cy="-5" fill="#c67f78"/>
+      <path d="M52-22V-9"/>
+    </g>
+    <g id="mother">
+      <path stroke="#ac83ee" stroke-width="21" d="M-103 0C-145-67-36-62-64-7S-3 9-18-30S69-74 43-16S95 21 98-17"/>
+      <path stroke="#452c7a" stroke-width="12" d="M-103 0C-145-67-36-62-64-7S-3 9-18-30S69-74 43-16S95 21 98-17"/>
+      <path fill="#493479" stroke="#eb99ef" d="M86-8Q67-44 81-61L80-81L96-65L110-78L111-59Q143-29 105-12Z"/>
+      <circle cx="108" cy="-42" r="5" fill="#ffbd6f"/>
+      <path d="M88-44l5 10m-10-6l5 10"/>
+    </g>
+  </defs>
+  <symbol id="scene-watch" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M5 104L38 69L83 80L113 104Z" stroke="#a69ad1" stroke-width="2" fill="#11162f"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+    <path d="M201 116V12M165 59H237L226 72H176Z" stroke="#70f2ff" stroke-width="3" fill="#11162f"/>
+    <use href="#sailor" transform="translate(201 57) scale(0.77 0.77)"/>
+    <path d="M142 91H350V150H142Z" stroke="#70f2ff" stroke-width="2" fill="#11162f"/>
+    <use href="#sailor" transform="translate(273 147) scale(0.8 0.8)"/>
+    <use href="#sailor" transform="translate(311 147) scale(0.8 0.8)"/>
+    <use href="#sound" transform="translate(98 62)"/>
+  </symbol>
+  <symbol id="scene-wax" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M5 104L38 69L83 80L113 104Z" stroke="#a69ad1" stroke-width="2" fill="#11162f"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+    <path d="M122 28H344V145H122Z" stroke="#70f2ff" stroke-width="2" fill="#11162f"/>
+    <use href="#sailor" transform="translate(161 125) scale(1.4 1.4)"/>
+    <use href="#sailor" transform="translate(207 125) scale(1.4 1.4)"/>
+    <use href="#bed" transform="translate(287 128)"/>
+    <circle cx="250" cy="97" r="4" fill="#ff91cd" stroke="none"/>
+    <text x="277" y="68" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">Z z z</text>
+  </symbol>
+  <symbol id="scene-shine" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M5 104L38 69L83 80L113 104Z" stroke="#a69ad1" stroke-width="2" fill="#11162f"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+    <path d="M20 19H340L304 121H54Z" stroke="#97c2df" stroke-width="2" fill="#29244a"/>
+    <path d="M37 51H328M48 85H315" stroke="#796598" stroke-width="2" fill="none"/>
+    <path d="M149 71Q210 34 270 71Q208 114 149 71Z" stroke="#ff91cd" stroke-width="3" fill="#5a2c60"/>
+    <path d="M203 32L222 99" stroke="#11162f" stroke-width="18" fill="none"/>
+    <use href="#sailor" transform="translate(299 47) scale(0.7 0.7)"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+  </symbol>
+  <symbol id="scene-bell" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M5 104L38 69L83 80L113 104Z" stroke="#a69ad1" stroke-width="2" fill="#11162f"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+    <path d="M159 28Q160 10 178 10T197 28L202 53H154Z" stroke="#ffce82" stroke-width="3" fill="#996245"/>
+    <circle cx="178" cy="60" r="4" fill="#ffce82" stroke="none"/>
+    <use href="#sound" transform="translate(210 42)"/>
+    <use href="#sailor" transform="translate(240 117)"/>
+    <use href="#sailor" transform="translate(286 117)"/>
+    <path d="M130 118H325M130 125H325" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-steel" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#deck"/>
+    <use href="#snake" transform="translate(64 119) scale(0.9 0.9)"/>
+    <use href="#sailor" transform="translate(240 117)"/>
+    <use href="#sailor" transform="translate(286 117)"/>
+    <path d="M215 98l-25-55 11 6 21 46ZM204 95l20-9" stroke="#e9fbff" stroke-width="3" fill="#7ab7d8"/>
+    <path d="M261 98l-25-55 11 6 21 46ZM250 95l20-9" stroke="#e9fbff" stroke-width="3" fill="#7ab7d8"/>
+    <path d="M177 58l8 8m-8 0l8-8" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-gaze" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#deck"/>
+    <use href="#snake" transform="translate(64 119) scale(0.9 0.9)"/>
+    <use href="#sailor" transform="translate(259 118) scale(1.48 1.48)"/>
+    <path d="M73 72L248 47" stroke="#ff91cd" stroke-width="1.6" fill="none"/>
+    <circle cx="248" cy="47" r="10" fill="#a9b2cc" stroke="none"/>
+    <circle cx="249" cy="45" r="2" fill="#11162f" stroke="none"/>
+  </symbol>
+  <symbol id="scene-shade" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#deck"/>
+    <use href="#snake" transform="translate(64 119) scale(0.9 0.9)"/>
+    <path d="M48 118L316 118L70 99Z" stroke="#11162f" stroke-width="3" fill="#11162f"/>
+    <path d="M145 34L104 122H212ZM224 34L150 122H256Z" stroke="none" stroke-width="0" fill="#ffdf8890"/>
+    <circle cx="145" cy="34" r="7" fill="#ffce82" stroke="none"/>
+    <circle cx="224" cy="34" r="7" fill="#ffce82" stroke="none"/>
+    <use href="#sailor" transform="translate(306 117)"/>
+  </symbol>
+  <symbol id="scene-hiss" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#deck"/>
+    <use href="#snake" transform="translate(64 119) scale(0.9 0.9)"/>
+    <use href="#sound" transform="translate(121 63)"/>
+    <use href="#sound" transform="translate(167 63)"/>
+    <path d="M207 117V72Q247 10 287 72V117ZM214 73L230 114M241 64L255 116M264 68L280 112" stroke="#ffce82" stroke-width="2" fill="#694d78"/>
+    <path d="M247 42V26" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-mane" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#pony" transform="translate(177 106) scale(1.34 1.34)"/>
+    <path d="M65 25Q94 19 107 40Q115 17 145 19M107 40L145 62M132 60L125 48" stroke="#ffce82" stroke-width="3" fill="none"/>
+  </symbol>
+  <symbol id="scene-rope" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(250 98) rotate(-13) scale(0.95 0.95)"/>
+    <use href="#pony" transform="translate(72 133) scale(0.86 0.86)"/>
+    <path d="M98 114L192 89" stroke="#ffce82" stroke-width="3" fill="none"/>
+  </symbol>
+  <symbol id="scene-herd" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#moon" transform="translate(285 32)"/>
+    <path d="M0 0H93L67 45L47 105H0Z" stroke="#aea2ca" stroke-width="2" fill="#11162f"/>
+    <use href="#pony" transform="translate(75 105) scale(0.6 0.6)"/>
+    <use href="#pony" transform="translate(150 105) scale(0.62 0.62)"/>
+    <use href="#pony" transform="translate(183 106) scale(0.62 0.62)"/>
+    <use href="#pony" transform="translate(233 108) scale(0.48 0.48)"/>
+    <use href="#pony" transform="translate(264 108) scale(0.48 0.48)"/>
+    <use href="#pony" transform="translate(295 108) scale(0.48 0.48)"/>
+    <use href="#pony" transform="translate(326 108) scale(0.48 0.48)"/>
+  </symbol>
+  <symbol id="scene-armor" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#pony" transform="translate(85 104)"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <path d="M253 111L273 96H253Z" stroke="#ffce82" stroke-width="4" fill="#b1caef"/>
+    <path d="M114 84H160L150 76M160 84L150 92" stroke="#ff91cd" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-depth" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(65 66) scale(0.6 0.6)"/>
+    <path d="M0 157L351 79V160H0Z" stroke="#e9b798" stroke-width="2" fill="#956567"/>
+    <path d="M69 64V141" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <text x="69" y="56" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">12</text>
+    <path d="M146 64V124" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <text x="146" y="56" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">6</text>
+    <path d="M223 64V107" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <text x="223" y="56" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">4</text>
+    <path d="M300 64V90" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <text x="300" y="56" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">2</text>
+  </symbol>
+  <symbol id="scene-lamp" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M85 23H310V127H85Z" stroke="#70f2ff" stroke-width="2" fill="#11162f"/>
+    <path d="M106 45h42v40h-42Z" stroke="#70f2ff" stroke-width="2" fill="#273052"/>
+    <path d="M179 45h42v40h-42Z" stroke="#70f2ff" stroke-width="2" fill="#ffce82"/>
+    <path d="M252 45h42v40h-42Z" stroke="#70f2ff" stroke-width="2" fill="#273052"/>
+    <use href="#fire" transform="translate(171 58) scale(0.8 0.8)"/>
+    <use href="#fire" transform="translate(215 66) scale(0.8 0.8)"/>
+    <use href="#fire" transform="translate(195 40) scale(0.8 0.8)"/>
+    <use href="#fire" transform="translate(192 103) scale(0.8 0.8)"/>
+  </symbol>
+  <symbol id="scene-echo" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(100 105)"/>
+    <use href="#fire" transform="translate(191 101) scale(0.8 0.8)"/>
+    <use href="#fire" transform="translate(213 85) scale(0.8 0.8)"/>
+    <use href="#fire" transform="translate(235 101) scale(0.8 0.8)"/>
+    <use href="#fire" transform="translate(257 85) scale(0.8 0.8)"/>
+    <use href="#fire" transform="translate(279 101) scale(0.8 0.8)"/>
+    <use href="#fire" transform="translate(301 85) scale(0.8 0.8)"/>
+    <path d="M140 30H200L189 23M200 30L189 37M246 48H306L295 41M306 48L295 55" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <text x="171" y="17" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">1</text>
+    <text x="276" y="35" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">2</text>
+  </symbol>
+  <symbol id="scene-keg" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(100 105)"/>
+    <use href="#barrel" transform="translate(177 116)"/>
+    <path d="M177 70Q184 53 202 66" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <use href="#fire" transform="translate(202 66) scale(0.8 0.8)"/>
+  </symbol>
+  <symbol id="scene-reply" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M18 82H89V99H111V117H133V135H155" stroke="#70f2ff" stroke-width="4" fill="none"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+    <use href="#sound" transform="translate(98 55)"/>
+    <use href="#sailor" transform="translate(205 101)"/>
+    <use href="#sailor" transform="translate(245 101)"/>
+    <use href="#sailor" transform="translate(316 101)"/>
+    <use href="#drop" transform="translate(188 83)"/>
+    <use href="#drop" transform="translate(229 84)"/>
+    <path d="M180 42h-14m55-11h-16" stroke="#ff91cd" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-hair" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M18 82H89V99H111V117H133V135H155" stroke="#70f2ff" stroke-width="4" fill="none"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <path d="M184 96V144H164V106Z" stroke="#ffce82" stroke-width="3" fill="#11162f"/>
+    <path d="M76 68Q95 150 184 115q22-19-21 1" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M76 73Q95 150 184 122q22-19-21 1" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M76 78Q95 150 184 129q22-19-21 1" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M76 83Q95 150 184 136q22-19-21 1" stroke="#ff91cd" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-fiber" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M18 82H89V99H111V117H133V135H155" stroke="#70f2ff" stroke-width="4" fill="none"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+    <path d="M183 8H360V150H183ZM183 45H360M183 85H360M183 125H360" stroke="#ad89b6" stroke-width="2" fill="#2a254a"/>
+    <path d="M207 85L229 79L250 86L272 81" stroke="#70f2ff" stroke-width="5" fill="none"/>
+    <use href="#drop" transform="translate(231 107)"/>
+    <path d="M88 67q22-15 44 0t39 0" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <path d="M88 71q22-15 44 0t39 0" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <path d="M88 75q22-15 44 0t39 0" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <path d="M88 79q22-15 44 0t39 0" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <path d="M88 83q22-15 44 0t39 0" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-hatch" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <path d="M18 82H89V99H111V117H133V135H155" stroke="#70f2ff" stroke-width="4" fill="none"/>
+    <use href="#spirit" transform="translate(64 106)"/>
+    <path d="M211 99H306L333 142H218Z" stroke="#ffce82" stroke-width="3" fill="#11162f"/>
+    <use href="#print" transform="translate(114 99) rotate(90)"/>
+    <use href="#print" transform="translate(139 112) rotate(90)"/>
+    <use href="#print" transform="translate(164 99) rotate(90)"/>
+    <use href="#print" transform="translate(189 112) rotate(90)"/>
+    <use href="#drop" transform="translate(193 137)"/>
+  </symbol>
+  <symbol id="scene-knife" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#spirit" transform="translate(73 103)"/>
+    <path d="M52 88Q7 96 20 67" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M54 82L33 52V28M91 82L111 52V28M95 63L137 19L123 49Z" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <path d="M51 94v18h9" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M65 94v18h9" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M79 94v18h9" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M93 94v18h9" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+  </symbol>
+  <symbol id="scene-reef" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#spirit" transform="translate(73 103)"/>
+    <path d="M52 88Q7 96 20 67" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <path d="M104 93Q145 115 156 81" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M106 133l27-35 19 18 14-9 28 26Z" stroke="#ffce82" stroke-width="2" fill="#11162f"/>
+  </symbol>
+  <symbol id="scene-gap" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#spirit" transform="translate(73 103)"/>
+    <path d="M52 88Q7 96 20 67" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M130 103V11L215 20V103ZM244 103V27L360 6V103Z" stroke="#bd9cd9" stroke-width="2" fill="#241f46"/>
+    <use href="#ship" transform="translate(229 137) scale(0.39 0.39)"/>
+  </symbol>
+  <symbol id="scene-vine" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#sea"/>
+    <use href="#spirit" transform="translate(73 103)"/>
+    <path d="M52 88Q7 96 20 67" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <use href="#sound" transform="translate(103 49)"/>
+    <path d="M206 102q32-18 42-1t-34 4" stroke="#81f5b1" stroke-width="3" fill="none"/>
+    <path d="M206 89q32-18 42-1t-34 4" stroke="#81f5b1" stroke-width="3" fill="none"/>
+    <path d="M206 76q32-18 42-1t-34 4" stroke="#81f5b1" stroke-width="3" fill="none"/>
+    <path d="M206 63q32-18 42-1t-34 4" stroke="#81f5b1" stroke-width="3" fill="none"/>
+    <path d="M206 50q32-18 42-1t-34 4" stroke="#81f5b1" stroke-width="3" fill="none"/>
+  </symbol>
+  <symbol id="scene-threads" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#deck"/>
+    <path d="M184 118V8M96 15H276" stroke="#70f2ff" stroke-width="4" fill="none"/>
+    <path d="M102 16Q126 30 100 40H264Q297 28 262 16Z" stroke="#acf9ff" stroke-width="2" fill="#467db2"/>
+    <path d="M18 22H79L69 14M79 22L69 30M32 40H91" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <use href="#sailor" transform="translate(129 104) scale(0.9 0.9)"/>
+    <use href="#sailor" transform="translate(230 102) scale(0.9 0.9)"/>
+    <path d="M106 66V97M100 72L106 66L112 72M254 64V95M248 70L254 64L260 70" stroke="#ffce82"/>
+    <path d="M104 40L124 70M161 40L134 70M198 40L225 68M263 40L235 68" stroke="#ff91cd" stroke-width="3" fill="none"/>
+    <path d="M116 116h26m75 0h26" stroke="#11162f" stroke-width="4" fill="none"/>
+  </symbol>
+  <symbol id="scene-boots" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#deck"/>
+    <path d="M201 126Q257 93 317 124Q282 150 201 126" stroke="#70f2ff" stroke-width="2" fill="#1a698d"/>
+    <use href="#leg" transform="translate(80 119) scale(0.85 0.85)"/>
+    <use href="#leg" transform="translate(168 119) scale(0.85 0.85)"/>
+    <use href="#leg" transform="translate(256 119) scale(0.85 0.85)"/>
+    <path d="M30 87L209 116" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M30 93L209 110" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M30 99L209 104" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M30 105L209 98" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M30 111L209 92" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M30 117L209 86" stroke="#ff91cd" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-oil" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#deck"/>
+    <path d="M55 8Q180 74 302 8" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M55 17Q180 77 302 17" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M55 26Q180 80 302 26" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M55 35Q180 83 302 35" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M55 44Q180 86 302 44" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M55 53Q180 89 302 53" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M83 8L190 68L256 8M183 106h20v12h-20Z" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <use href="#drop" transform="translate(193 77)"/>
+    <use href="#fire" transform="translate(193 105) scale(0.8 0.8)"/>
+  </symbol>
+  <symbol id="scene-eggs" viewBox="0 0 360 160" color="#f4daf4">
+    <use href="#deck"/>
+    <use href="#sailor" transform="translate(163 110) scale(1.5 1.5)"/>
+    <use href="#sound" transform="translate(196 101)"/>
+    <path d="M0 119H360V160H0Z" stroke="#70f2ff" stroke-width="2" fill="#11162f"/>
+    <circle cx="21" cy="137" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="45" cy="145" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="69" cy="137" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="93" cy="145" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="117" cy="137" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="141" cy="145" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="165" cy="137" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="189" cy="145" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="213" cy="137" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="237" cy="145" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="261" cy="137" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="285" cy="145" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="309" cy="137" r="7" fill="#d8b7ef" stroke="none"/>
+    <circle cx="333" cy="145" r="7" fill="#d8b7ef" stroke="none"/>
+  </symbol>
+  <symbol id="scene-sand" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#fox" transform="translate(54 94)"/>
+    <use href="#sailor" transform="translate(175 115) scale(1.4 1.4)"/>
+    <use href="#sailor" transform="translate(273 115) scale(1.4 1.4)"/>
+    <use href="#drop" transform="translate(151 100)"/>
+    <use href="#drop" transform="translate(197 114)"/>
+    <path d="M277 75l41-11v36l-41 9Z" stroke="#ffce82" stroke-width="2" fill="#aa7857"/>
+    <circle cx="280" cy="121" r="2" fill="#ffce82" stroke="none"/>
+    <circle cx="284" cy="125" r="2" fill="#ffce82" stroke="none"/>
+    <circle cx="288" cy="129" r="2" fill="#ffce82" stroke="none"/>
+    <circle cx="292" cy="121" r="2" fill="#ffce82" stroke="none"/>
+    <circle cx="296" cy="125" r="2" fill="#ffce82" stroke="none"/>
+    <circle cx="300" cy="129" r="2" fill="#ffce82" stroke="none"/>
+    <circle cx="304" cy="121" r="2" fill="#ffce82" stroke="none"/>
+    <circle cx="308" cy="125" r="2" fill="#ffce82" stroke="none"/>
+  </symbol>
+  <symbol id="scene-flour" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#fox" transform="translate(54 94)"/>
+    <use href="#sailor" transform="translate(175 115) scale(1.4 1.4)"/>
+    <use href="#sailor" transform="translate(273 115) scale(1.4 1.4)"/>
+    <use href="#drop" transform="translate(151 100)"/>
+    <use href="#drop" transform="translate(197 114)"/>
+    <use href="#barrel" transform="translate(315 120)"/>
+    <circle cx="254" cy="118" r="3" fill="white" stroke="none"/>
+    <circle cx="260" cy="122" r="3" fill="white" stroke="none"/>
+    <circle cx="266" cy="126" r="3" fill="white" stroke="none"/>
+    <circle cx="272" cy="130" r="3" fill="white" stroke="none"/>
+    <circle cx="278" cy="118" r="3" fill="white" stroke="none"/>
+    <circle cx="284" cy="122" r="3" fill="white" stroke="none"/>
+    <circle cx="290" cy="126" r="3" fill="white" stroke="none"/>
+    <circle cx="296" cy="130" r="3" fill="white" stroke="none"/>
+    <circle cx="302" cy="118" r="3" fill="white" stroke="none"/>
+    <circle cx="308" cy="122" r="3" fill="white" stroke="none"/>
+    <circle cx="314" cy="126" r="3" fill="white" stroke="none"/>
+    <circle cx="320" cy="130" r="3" fill="white" stroke="none"/>
+  </symbol>
+  <symbol id="scene-wheel" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#fox" transform="translate(54 94)"/>
+    <path d="M69 79L292 73" stroke="#ff91cd" stroke-width="1" fill="none"/>
+    <path d="M69 79L280.59 100.57" stroke="#ff91cd" stroke-width="1" fill="none"/>
+    <path d="M69 79L253.03 112.0" stroke="#ff91cd" stroke-width="1" fill="none"/>
+    <path d="M69 79L225.46 100.61" stroke="#ff91cd" stroke-width="1" fill="none"/>
+    <path d="M69 79L214.0 73.06" stroke="#ff91cd" stroke-width="1" fill="none"/>
+    <path d="M69 79L225.37 45.48" stroke="#ff91cd" stroke-width="1" fill="none"/>
+    <path d="M69 79L252.91 34.0" stroke="#ff91cd" stroke-width="1" fill="none"/>
+    <path d="M69 79L280.5 45.35" stroke="#ff91cd" stroke-width="1" fill="none"/>
+    <circle cx="253" cy="73" r="44" fill="#70f2ff" stroke="none"/>
+    <circle cx="253" cy="73" r="39" fill="#11162f" stroke="none"/>
+    <path d="M253 73L302 73" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <path d="M253 73L287.66 107.63" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <path d="M253 73L253.04 122.0" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <path d="M253 73L218.39 107.69" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <path d="M253 73L204.0 73.08" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <path d="M253 73L218.28 38.42" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <path d="M253 73L252.88 24.0" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <path d="M253 73L287.55 38.26" stroke="#ffce82" stroke-width="3" fill="none"/>
+  </symbol>
+  <symbol id="scene-cub" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#fox" transform="translate(54 94)"/>
+    <use href="#fox" transform="translate(250 108) scale(0.68 0.68)"/>
+    <path d="M179 48l55 73M323 48l-55 73" stroke="#70f2ff" stroke-width="1" fill="none"/>
+    <path d="M193 48l55 73M309 48l-55 73" stroke="#70f2ff" stroke-width="1" fill="none"/>
+    <path d="M207 48l55 73M295 48l-55 73" stroke="#70f2ff" stroke-width="1" fill="none"/>
+    <path d="M221 48l55 73M281 48l-55 73" stroke="#70f2ff" stroke-width="1" fill="none"/>
+    <path d="M235 48l55 73M267 48l-55 73" stroke="#70f2ff" stroke-width="1" fill="none"/>
+    <path d="M249 48l55 73M253 48l-55 73" stroke="#70f2ff" stroke-width="1" fill="none"/>
+    <path d="M263 48l55 73M239 48l-55 73" stroke="#70f2ff" stroke-width="1" fill="none"/>
+  </symbol>
+  <symbol id="scene-falls" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(100 105)"/>
+    <use href="#anchor" transform="translate(78 83) scale(0.8 0.8)"/>
+    <use href="#anchor" transform="translate(122 83) scale(0.8 0.8)"/>
+    <path d="M211 101Q251 98 256 162H360V95Z" stroke="#11162f" stroke-width="3" fill="#11162f"/>
+    <path d="M211 102Q233 95 235 161" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M211 102Q243 95 245 161" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M211 102Q253 95 255 161" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M211 102Q263 95 265 161" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M211 102Q273 95 275 161" stroke="#70f2ff" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-away" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(100 105)"/>
+    <use href="#sound" transform="translate(157 71)"/>
+    <use href="#pony" transform="translate(206 103) scale(0.78 0.78)"/>
+    <use href="#pony" transform="translate(245 101) scale(0.78 0.78)"/>
+    <use href="#pony" transform="translate(320 98) scale(0.8 0.8)"/>
+  </symbol>
+  <symbol id="scene-chain" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(100 105)"/>
+    <use href="#pony" transform="translate(277 125) scale(-1 1)"/>
+    <path d="M142 95L250 105" stroke="#ffce82" stroke-width="5" fill="none"/>
+    <circle cx="148" cy="96" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="160" cy="97" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="172" cy="98" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="184" cy="99" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="196" cy="100" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="208" cy="101" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="220" cy="102" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="232" cy="103" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="244" cy="104" r="2" fill="#11162f" stroke="none"/>
+  </symbol>
+  <symbol id="scene-toward" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(100 105)"/>
+    <use href="#pony" transform="translate(233 104) scale(-1 1)"/>
+    <use href="#pony" transform="translate(274 103) scale(-1 1)"/>
+    <path d="M294 110L309 86L320 97L332 75L360 104Z" stroke="#ffce82" stroke-width="2" fill="#11162f"/>
+  </symbol>
+  <symbol id="scene-voice" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#tree" transform="translate(50 105) scale(0.78 0.78)"/>
+    <use href="#tree" transform="translate(94 106)"/>
+    <use href="#tree" transform="translate(126 105) scale(0.6 0.6)"/>
+    <use href="#tree" transform="translate(50 105) scale(0.78 0.78)"/>
+    <use href="#tree" transform="translate(94 106)"/>
+    <use href="#tree" transform="translate(126 105) scale(0.6 0.6)"/>
+    <use href="#sound" transform="translate(142 57)"/>
+    <use href="#sailor" transform="translate(244 101)"/>
+    <use href="#sailor" transform="translate(283 101)"/>
+    <use href="#sound" transform="translate(217 56)"/>
+  </symbol>
+  <symbol id="scene-roots" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#tree" transform="translate(50 105) scale(0.78 0.78)"/>
+    <use href="#tree" transform="translate(94 106)"/>
+    <use href="#tree" transform="translate(126 105) scale(0.6 0.6)"/>
+    <use href="#tree" transform="translate(50 105) scale(0.78 0.78)"/>
+    <use href="#tree" transform="translate(94 106)"/>
+    <use href="#tree" transform="translate(126 105) scale(0.6 0.6)"/>
+    <use href="#barrel" transform="translate(314 104)"/>
+    <path d="M62 99Q92 136 227 115M93 99Q156 146 228 118" stroke="#89efa8" stroke-width="4" fill="none"/>
+    <path d="M212 88h30l-5 23h-19Z" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <use href="#drop" transform="translate(250 127)"/>
+  </symbol>
+  <symbol id="scene-north" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#tree" transform="translate(50 105) scale(0.78 0.78)"/>
+    <use href="#tree" transform="translate(94 106)"/>
+    <use href="#tree" transform="translate(126 105) scale(0.6 0.6)"/>
+    <use href="#tree" transform="translate(50 105) scale(0.78 0.78)"/>
+    <use href="#tree" transform="translate(94 106)"/>
+    <use href="#tree" transform="translate(126 105) scale(0.6 0.6)"/>
+    <use href="#compass" transform="translate(238 79)"/>
+    <path d="M142 26l7-17 7 17-17-11h20Z" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <path d="M48 20q55-36 100 30l-14-3m14 3l-2-13" stroke="#ff91cd" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-axe" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#tree" transform="translate(50 105) scale(0.78 0.78)"/>
+    <use href="#tree" transform="translate(94 106)"/>
+    <use href="#tree" transform="translate(126 105) scale(0.6 0.6)"/>
+    <use href="#tree" transform="translate(50 105) scale(0.78 0.78)"/>
+    <use href="#tree" transform="translate(94 106)"/>
+    <use href="#tree" transform="translate(126 105) scale(0.6 0.6)"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <path d="M85 104Q160 151 230 109" stroke="#9deb98" stroke-width="6" fill="none"/>
+    <path d="M228 117L279 55M223 113l-18-17 25-9 7 15Z" stroke="#ffce82" stroke-width="4" fill="#9cc4eb"/>
+  </symbol>
+  <symbol id="scene-heat" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#leg" transform="translate(90 118) scale(1.1 1.1)"/>
+    <use href="#print" transform="translate(160 128) rotate(90) scale(1.35 1.35)"/>
+    <path d="M159 109q-10-12 0-23t0-20" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <use href="#print" transform="translate(206 128) rotate(90) scale(1.35 1.35)"/>
+    <path d="M205 109q-10-12 0-23t0-20" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <use href="#print" transform="translate(252 128) rotate(90) scale(1.35 1.35)"/>
+    <path d="M251 109q-10-12 0-23t0-20" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <path d="M300 117V71m-8 0h16" stroke="#70f2ff" stroke-width="4" fill="none"/>
+  </symbol>
+  <symbol id="scene-iron" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#leg" transform="translate(180 118) scale(1.1 1.1)"/>
+    <path d="M52 116l28-57m-7-3l14 6M302 116l-28-57m-7 3l14-6" stroke="#70f2ff" stroke-width="4" fill="none"/>
+    <path d="M93 116l28-57m-7-3l14 6M261 116l-28-57m-7 3l14-6" stroke="#70f2ff" stroke-width="4" fill="none"/>
+    <path d="M20 117V63M340 117V63" stroke="#ffce82" stroke-width="5" fill="none"/>
+  </symbol>
+  <symbol id="scene-horns" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#spirit" transform="translate(57 117)"/>
+    <use href="#sailor" transform="translate(298 117)"/>
+    <path d="M109 98v-45l-10-27 20 17 8-27 8 27 20-17-10 27v45Z" stroke="#ff91cd" stroke-width="2" fill="#11162f"/>
+    <path d="M206 98v-45l-10-27 20 17 8-27 8 27 20-17-10 27v45Z" stroke="#ff91cd" stroke-width="2" fill="#11162f"/>
+    <path d="M185 0v118" stroke="#70f2ff" stroke-width="3" fill="none"/>
+    <path d="M215 0v118" stroke="#70f2ff" stroke-width="3" fill="none"/>
+    <path d="M245 0v118" stroke="#70f2ff" stroke-width="3" fill="none"/>
+    <path d="M275 0v118" stroke="#70f2ff" stroke-width="3" fill="none"/>
+    <path d="M305 0v118" stroke="#70f2ff" stroke-width="3" fill="none"/>
+    <path d="M335 0v118" stroke="#70f2ff" stroke-width="3" fill="none"/>
+  </symbol>
+  <symbol id="scene-broth" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#spirit" transform="translate(66 117)"/>
+    <use href="#sailor" transform="translate(263 117) scale(1.5 1.5)"/>
+    <path d="M228 48Q166 24 125 55M217 58Q165 43 138 61" stroke="#ffce82" stroke-width="2" fill="none"/>
+    <path d="M158 98h63q-31 43-63 0Z" stroke="#ffce82" stroke-width="3" fill="#b47652"/>
+    <path d="M170 87q-8-9 0-17m14 17q-8-10 0-17" stroke="#70f2ff" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-beat" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#spirit" transform="translate(75 95)"/>
+    <path d="M50 45Q44 6 86 16L110 57L80 34L60 41L42 74Z" stroke="#ffa48a" stroke-width="2" fill="#b54365"/>
+    <use href="#whirl" transform="translate(76 112) scale(0.6 0.6)"/>
+    <use href="#barrel" transform="translate(174 101)"/>
+    <use href="#sound" transform="translate(203 66)"/>
+    <use href="#print" transform="translate(142 135) rotate(90) scale(1.1 1.1)"/>
+    <circle cx="143" cy="121" r="3" fill="#ff91cd" stroke="none"/>
+    <use href="#print" transform="translate(183 135) rotate(90) scale(1.1 1.1)"/>
+    <circle cx="184" cy="121" r="3" fill="#ff91cd" stroke="none"/>
+    <use href="#print" transform="translate(265 135) rotate(90) scale(1.1 1.1)"/>
+    <circle cx="266" cy="121" r="3" fill="#ff91cd" stroke="none"/>
+    <use href="#print" transform="translate(306 135) rotate(90) scale(1.1 1.1)"/>
+    <circle cx="307" cy="121" r="3" fill="#ff91cd" stroke="none"/>
+  </symbol>
+  <symbol id="scene-worms" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#spirit" transform="translate(75 95)"/>
+    <path d="M50 45Q44 6 86 16L110 57L80 34L60 41L42 74Z" stroke="#ffa48a" stroke-width="2" fill="#b54365"/>
+    <use href="#whirl" transform="translate(76 112) scale(0.6 0.6)"/>
+    <use href="#leg" transform="translate(257 111) scale(0.8 0.8)"/>
+    <path d="M127 70q-15 8 0 14t0 14" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M150 70q-15 8 0 14t0 14" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M173 70q-15 8 0 14t0 14" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <path d="M196 70q-15 8 0 14t0 14" stroke="#ff91cd" stroke-width="4" fill="none"/>
+    <use href="#print" transform="translate(183 126) scale(1.6 1.6)"/>
+  </symbol>
+  <symbol id="scene-gust" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#spirit" transform="translate(75 95)"/>
+    <path d="M50 45Q44 6 86 16L110 57L80 34L60 41L42 74Z" stroke="#ffa48a" stroke-width="2" fill="#b54365"/>
+    <use href="#whirl" transform="translate(76 112) scale(0.6 0.6)"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <use href="#whirl" transform="translate(247 138) scale(0.6 0.6)"/>
+    <path d="M97 23h85l-10-6m10 6l-10 6M120 39h62" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-links" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#spirit" transform="translate(75 95)"/>
+    <path d="M50 45Q44 6 86 16L110 57L80 34L60 41L42 74Z" stroke="#ffa48a" stroke-width="2" fill="#b54365"/>
+    <use href="#whirl" transform="translate(76 112) scale(0.6 0.6)"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <path d="M80 91Q145 161 221 110" stroke="#ffce82" stroke-width="5" fill="none"/>
+    <circle cx="89" cy="100" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="103" cy="108.57" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="117" cy="116.11" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="131" cy="121.69" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="145" cy="124.64" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="159" cy="124.6" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="173" cy="121.58" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="187" cy="115.94" r="2" fill="#11162f" stroke="none"/>
+    <circle cx="201" cy="108.37" r="2" fill="#11162f" stroke="none"/>
+  </symbol>
+  <symbol id="scene-flee" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <path d="M0 131Q42 99 92 131T190 131T290 131T390 131V160H0Z" stroke="#7766a7" stroke-width="1" fill="#222047"/>
+    <use href="#print" transform="translate(119 96) rotate(-90)"/>
+    <use href="#print" transform="translate(148 109) rotate(-90)"/>
+    <use href="#print" transform="translate(177 96) rotate(-90)"/>
+    <use href="#print" transform="translate(206 109) rotate(-90)"/>
+    <use href="#fox" transform="translate(48 101) scale(0.8 0.8)"/>
+    <use href="#sailor" transform="translate(223 92)"/>
+    <text x="26" y="32" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">W</text>
+    <text x="334" y="32" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">E</text>
+    <path d="M195 87l-31-16m24 17l-32-2" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-hunt" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <path d="M0 131Q42 99 92 131T190 131T290 131T390 131V160H0Z" stroke="#7766a7" stroke-width="1" fill="#222047"/>
+    <use href="#print" transform="translate(119 96) rotate(-90)"/>
+    <use href="#print" transform="translate(148 109) rotate(-90)"/>
+    <use href="#print" transform="translate(177 96) rotate(-90)"/>
+    <use href="#print" transform="translate(206 109) rotate(-90)"/>
+    <use href="#sailor" transform="translate(223 92)"/>
+    <use href="#sailor" transform="translate(305 89) scale(0.86 0.86)"/>
+    <text x="26" y="32" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">W</text>
+    <text x="334" y="32" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">E</text>
+    <path d="M195 87l-31-16m24 17l-32-2" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-climb" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <path d="M20 19H340L304 121H54Z" stroke="#97c2df" stroke-width="2" fill="#29244a"/>
+    <path d="M37 51H328M48 85H315" stroke="#796598" stroke-width="2" fill="none"/>
+    <use href="#print" transform="translate(166 117) scale(0.84 0.84)"/>
+    <use href="#print" transform="translate(186 96) scale(0.84 0.84)"/>
+    <use href="#print" transform="translate(166 75) scale(0.84 0.84)"/>
+    <use href="#print" transform="translate(186 54) scale(0.84 0.84)"/>
+    <use href="#print" transform="translate(166 33) scale(0.84 0.84)"/>
+    <path d="M76 18V3M285 18V3H76" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-tide" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <path d="M0 131Q42 99 92 131T190 131T290 131T390 131V160H0Z" stroke="#7766a7" stroke-width="1" fill="#222047"/>
+    <use href="#whirl" transform="translate(90 128) scale(0.6 0.6)"/>
+    <use href="#whirl" transform="translate(175 128) scale(0.6 0.6)"/>
+    <use href="#whirl" transform="translate(260 128) scale(0.6 0.6)"/>
+    <use href="#print" transform="translate(68 88) rotate(90) scale(0.75 0.75)"/>
+    <use href="#print" transform="translate(120 88) rotate(90) scale(0.75 0.75)"/>
+    <use href="#print" transform="translate(172 88) rotate(90) scale(0.75 0.75)"/>
+    <use href="#print" transform="translate(224 88) rotate(90) scale(0.75 0.75)"/>
+    <use href="#print" transform="translate(276 88) rotate(90) scale(0.75 0.75)"/>
+  </symbol>
+  <symbol id="scene-tongue" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#door" transform="translate(73 119)"/>
+    <use href="#bed" transform="translate(274 119)"/>
+    <path d="M70 119Q110 143 150 119T217 114L227 105M217 114l12 4" stroke="#ff91cd" stroke-width="5" fill="none"/>
+  </symbol>
+  <symbol id="scene-ceiling" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#door" transform="translate(73 119)"/>
+    <path d="M154 30L185 7H296L262 30ZM155 30L181 53H279L262 30Z" stroke="#ffce82" stroke-width="2" fill="#11162f"/>
+    <circle cx="176" cy="59" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="184" cy="90" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="192" cy="67" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="200" cy="98" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="208" cy="75" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="216" cy="106" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="224" cy="83" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="232" cy="60" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="240" cy="91" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="248" cy="68" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="256" cy="99" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="264" cy="76" r="2" fill="#e1c6ff" stroke="none"/>
+    <circle cx="272" cy="107" r="2" fill="#e1c6ff" stroke="none"/>
+  </symbol>
+  <symbol id="scene-dawn" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#door" transform="translate(73 119)"/>
+    <path d="M188 6H251L305 124H159Z" stroke="none" stroke-width="0" fill="#ffdc9388"/>
+    <use href="#bed" transform="translate(216 116)"/>
+    <path d="M121 119Q141 67 157 96L158 119M302 118Q332 52 337 118" stroke="#11162f" stroke-width="5" fill="#11162f"/>
+  </symbol>
+  <symbol id="scene-sample" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#door" transform="translate(73 119)"/>
+    <use href="#sound" transform="translate(102 53)"/>
+    <use href="#sailor" transform="translate(230 116) scale(1.4 1.4)"/>
+    <path d="M222 71h16m-8-8v16" stroke="white" stroke-width="4" fill="none"/>
+    <use href="#drop" transform="translate(142 71) scale(1.6 1.6)"/>
+  </symbol>
+  <symbol id="scene-fuse" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#spirit" transform="translate(70 117)"/>
+    <use href="#cradle" transform="translate(224 118)"/>
+    <use href="#compass" transform="translate(222 68) scale(0.6 0.6)"/>
+    <path d="M238 69q51-53 74-17" stroke="#ffce82" stroke-width="3" fill="none"/>
+    <use href="#fire" transform="translate(312 52) scale(0.8 0.8)"/>
+  </symbol>
+  <symbol id="scene-cry" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#spirit" transform="translate(70 117)"/>
+    <use href="#cradle" transform="translate(234 118)"/>
+    <circle cx="221" cy="74" r="9" fill="#ffce82" stroke="none"/>
+    <use href="#sound" transform="translate(255 63)"/>
+    <path d="M112 29q21-18 40 2q22-22 40-4" stroke="#ffce82" stroke-width="4" fill="none"/>
+    <use href="#sound" transform="translate(193 31)"/>
+  </symbol>
+  <symbol id="scene-vent" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#spirit" transform="translate(70 117)"/>
+    <path d="M9 38L183 88L8 68Z" stroke="none" stroke-width="0" fill="#ffde9890"/>
+    <path d="M187 13H294V42H187Z" stroke="#70f2ff" stroke-width="2" fill="#11162f"/>
+    <path d="M199 18v19" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M213 18v19" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M227 18v19" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M241 18v19" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M255 18v19" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M269 18v19" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M283 18v19" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <use href="#drop" transform="translate(216 67)"/>
+    <use href="#drop" transform="translate(231 90)"/>
+    <use href="#drop" transform="translate(246 67)"/>
+    <use href="#drop" transform="translate(261 90)"/>
+  </symbol>
+  <symbol id="scene-barrels" viewBox="0 0 360 160" color="#191332">
+    <use href="#deck"/>
+    <use href="#spirit" transform="translate(70 117)"/>
+    <use href="#door" transform="translate(134 118)"/>
+    <use href="#barrel" transform="translate(211 117) rotate(-14)"/>
+    <use href="#barrel" transform="translate(267 116) rotate(-16)"/>
+    <path d="M282 65H181l13-9m-13 9l13 9" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-flag" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(125 111) scale(0.64 0.64)"/>
+    <use href="#ship" transform="translate(215 111) scale(0.64 0.64)"/>
+    <use href="#ship" transform="translate(305 111) scale(0.64 0.64)"/>
+    <circle cx="48" cy="52" r="18" fill="#acf7e0" stroke="none"/>
+    <circle cx="41" cy="51" r="4" fill="#11162f" stroke="none"/>
+    <circle cx="55" cy="51" r="4" fill="#11162f" stroke="none"/>
+    <path d="M42 63H55M26 36H70L61 20H34Z" stroke="#ffce82" stroke-width="2" fill="#11162f"/>
+    <path d="M62 78L95 37" stroke="#ffce82" stroke-width="4" fill="none"/>
+    <path d="M129 77V9L206 25L129 43Z" stroke="#ff91cd" stroke-width="3" fill="#bf426c"/>
+    <path d="M316 84L172 32M237 85L172 32" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-drum" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(125 111) scale(0.64 0.64)"/>
+    <use href="#ship" transform="translate(215 111) scale(0.64 0.64)"/>
+    <use href="#ship" transform="translate(305 111) scale(0.64 0.64)"/>
+    <circle cx="48" cy="52" r="18" fill="#acf7e0" stroke="none"/>
+    <circle cx="41" cy="51" r="4" fill="#11162f" stroke="none"/>
+    <circle cx="55" cy="51" r="4" fill="#11162f" stroke="none"/>
+    <path d="M42 63H55M26 36H70L61 20H34Z" stroke="#ffce82" stroke-width="2" fill="#11162f"/>
+    <path d="M62 78L95 37" stroke="#ffce82" stroke-width="4" fill="none"/>
+    <use href="#barrel" transform="translate(128 84) scale(0.8 0.8)"/>
+    <use href="#sound" transform="translate(150 60)"/>
+    <path d="M92 33l28 28M158 32l-24 27" stroke="#ffce82" stroke-width="3" fill="none"/>
+  </symbol>
+  <symbol id="scene-guns" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#cannon" transform="translate(70 96) scale(-1 1)"/>
+    <text x="55" y="135" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">Front</text>
+    <use href="#cannon" transform="translate(171 96) scale(-1 1)"/>
+    <text x="156" y="135" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">Middle</text>
+    <use href="#cannon" transform="translate(272 96) scale(-1 1)"/>
+    <text x="257" y="135" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">Rear</text>
+    <path d="M213 71q-25-15 0-26t-12-28" stroke="#ffce82" stroke-width="5" fill="none"/>
+    <text x="54" y="31" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">1</text>
+    <text x="155" y="31" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">2</text>
+    <text x="270" y="31" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">3</text>
+  </symbol>
+  <symbol id="scene-white" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(125 111) scale(0.64 0.64)"/>
+    <use href="#ship" transform="translate(215 111) scale(0.64 0.64)"/>
+    <use href="#ship" transform="translate(305 111) scale(0.64 0.64)"/>
+    <circle cx="48" cy="52" r="18" fill="#acf7e0" stroke="none"/>
+    <circle cx="41" cy="51" r="4" fill="#11162f" stroke="none"/>
+    <circle cx="55" cy="51" r="4" fill="#11162f" stroke="none"/>
+    <path d="M42 63H55M26 36H70L61 20H34Z" stroke="#ffce82" stroke-width="2" fill="#11162f"/>
+    <path d="M62 78L95 37" stroke="#ffce82" stroke-width="4" fill="none"/>
+    <path d="M222 86V9L295 26L222 45Z" stroke="white" stroke-width="2" fill="#fff5ea"/>
+    <use href="#cannon" transform="translate(142 92) rotate(25) scale(0.75 0.75)"/>
+  </symbol>
+  <symbol id="scene-cold" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <use href="#mother" transform="translate(153 102) scale(0.93 0.93)"/>
+    <path d="M215 45Q280 37 352 78L360 118L226 111Z" stroke="none" stroke-width="0" fill="#4ae7ff55"/>
+    <path d="M259 71q29-14 82 3" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M259 80q29-14 82 3" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M259 89q29-14 82 3" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <path d="M259 98q29-14 82 3" stroke="#70f2ff" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-tick" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <use href="#mother" transform="translate(153 102) scale(0.93 0.93)"/>
+    <use href="#compass" transform="translate(315 125) scale(0.6 0.6)"/>
+    <use href="#sound" transform="translate(276 119)"/>
+    <path d="M315 107v-9h6" stroke="#ffce82" stroke-width="2" fill="none"/>
+  </symbol>
+  <symbol id="scene-mast" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <use href="#mother" transform="translate(153 102) scale(0.93 0.93)"/>
+    <path d="M225 99l-13-48 17-34M208 98l14 8-12 7 18 10" stroke="#ffce82" stroke-width="4" fill="none"/>
+  </symbol>
+  <symbol id="scene-calf" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(229 113) scale(0.75 0.75)"/>
+    <use href="#mother" transform="translate(153 102) scale(0.93 0.93)"/>
+    <use href="#mother" transform="translate(313 126) scale(0.27 0.27)"/>
+    <path d="M275 84Q292 179 351 94M280 96L324 141M291 90L339 128M342 93L302 138M328 93L293 126" stroke="#70f2ff" stroke-width="2" fill="none"/>
+    <use href="#sound" transform="translate(318 76)"/>
+  </symbol>
+  <symbol id="scene-ripples" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(78 80) scale(0.75 0.75)"/>
+    <use href="#ship" transform="translate(78 94) scale(0.65 -0.65)"/>
+    <use href="#moon" transform="translate(285 32)"/>
+    <use href="#whirl" transform="translate(119 114) scale(0.6 0.6)"/>
+    <circle cx="184" cy="122" r="5" fill="#ffce82" stroke="none"/>
+    <circle cx="211" cy="122" r="4" fill="#ffce82" stroke="none"/>
+    <circle cx="238" cy="122" r="3" fill="#ffce82" stroke="none"/>
+  </symbol>
+  <symbol id="scene-mirror" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#cannon" transform="translate(65 88) rotate(-14) scale(1.55 1.55)"/>
+    <use href="#cannon" transform="translate(296 82) rotate(-14) scale(-1.55 1.55)"/>
+    <path d="M44 66H149M211 66H316" stroke="#ff91cd" stroke-width="2" fill="none"/>
+    <text x="97" y="130" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">Empty</text>
+    <text x="268" y="130" font-family="monospace" font-size="14" font-weight="bold" fill="#ffdfaa" stroke="none" text-anchor="middle">Loaded</text>
+  </symbol>
+  <symbol id="scene-cloud" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(78 80) scale(0.75 0.75)"/>
+    <use href="#ship" transform="translate(78 94) scale(0.65 -0.65)"/>
+    <use href="#moon" transform="translate(285 32)"/>
+    <path d="M203 49Q187 26 228 26Q249 0 270 25Q317 15 339 51Z" stroke="#9d9bcf" stroke-width="2" fill="#262549"/>
+    <path d="M0 91H158V160H0Z" stroke="none" stroke-width="0" fill="#142447aa"/>
+  </symbol>
+  <symbol id="scene-shard" viewBox="0 0 360 160" color="#191332">
+    <use href="#sea"/>
+    <use href="#ship" transform="translate(78 80) scale(0.75 0.75)"/>
+    <use href="#ship" transform="translate(78 94) scale(0.65 -0.65)"/>
+    <use href="#compass" transform="translate(265 77) scale(1.8 1.8)"/>
+    <path d="M255 59l23 31-17-7Z" stroke="#ff91cd" stroke-width="3" fill="#ff80dd"/>
+    <use href="#sound" transform="translate(324 74)"/>
+  </symbol>
+</svg>

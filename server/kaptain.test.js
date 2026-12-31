@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   createArcadeSessions,
   getArcadeSnapshot,
@@ -207,4 +208,19 @@ test('Multiple safe orders and different penalties resolve by order even after s
     act('p1', 'next');
     act('p2', 'next');
   }
+});
+
+test('Every riddle has a matching illustration and text alternative', () => {
+  const artwork = readFileSync(new URL('../public/media/minigames/kaptain-scenes.svg', import.meta.url), 'utf8');
+  const scenes = new Set();
+
+  for (const creature of [...chapters.flat(), ...bosses]) {
+    for (const { scene, description } of creature.situations) {
+      assert.ok(description?.trim());
+      assert.ok(artwork.includes(`<symbol id="scene-${scene}"`), scene);
+      scenes.add(scene);
+    }
+  }
+
+  assert.equal(scenes.size, 72);
 });
