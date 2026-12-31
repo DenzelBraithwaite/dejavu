@@ -2133,7 +2133,7 @@ function emitAllArcadeStates(socket) {
     });
     socket.emit('arcade:state', {
       game: gameId,
-      state: getArcadeSnapshot(storyArcadeSessions, gameId, playerId),
+      state: getArcadeSnapshot(storyArcadeSessions, gameId, resolveCampaignPlayerId(playerId)),
       scope: 'story'
     });
   }
@@ -2144,7 +2144,8 @@ function broadcastArcadeState(gameId, scope = 'main') {
 
   for (const playerId of ['p1', 'p2']) {
     const socketId = playerSlots[playerId].socketId;
-    const state = getArcadeSnapshot(sessions, gameId, playerId);
+    const seat = scope === 'story' ? resolveCampaignPlayerId(playerId) : playerId;
+    const state = getArcadeSnapshot(sessions, gameId, seat);
 
     if (socketId && state) {
       io.to(socketId).emit('arcade:state', { game: gameId, state, scope });

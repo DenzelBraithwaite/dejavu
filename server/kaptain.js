@@ -7,7 +7,13 @@ const fleet = [
   { name: 'Stack Overflow', crew: 200, ability: 'A double complement of sailors. No special ability.' }
 ];
 const seas = ['The Singing Shoals', 'The Crooked Strait', 'The Black Meridian'];
-const losses = [24, 36, 50];
+const recruits = 15;
+
+// The field guide contains observations only, never the answer key.
+const bestiary = [...chapters, bosses].map((group, index) => ({
+  title: seas[index] ?? 'Final bosses',
+  entries: group.map(({ name, sighting, fieldNotes }) => ({ name, sighting, fieldNotes }))
+}));
 
 function shuffle(items) {
   const copy = [...items];
@@ -21,19 +27,20 @@ function shuffle(items) {
   return copy;
 }
 
-function encounter(creature, chapter, hazard, boss = false) {
-  const [clue, answer] = shuffle(creature.situations)[0];
+function encounter(creature, chapter, boss = false) {
+  const { clue, costs, explanation, lethal } = shuffle(creature.situations)[0];
 
   return {
     name: creature.name,
     sighting: creature.sighting,
     clue,
-    options: shuffle(creature.situations.map(([, order]) => order)),
-    answer,
+    options: shuffle(creature.orders),
+    costs,
+    explanation,
     chapter: chapter + 1,
     sea: seas[chapter],
-    loss: boss ? 80 : hazard === 'ambush' ? 10 : losses[chapter],
-    lethal: hazard !== 'raid',
+    loss: Math.max(...Object.values(costs)),
+    lethal,
     boss
   };
 }
@@ -45,6 +52,7 @@ export function resetKaptain(state) {
   state.turn = 0;
   state.orders = {};
   state.ready = {};
+  state.shore = {};
   state.report = null;
   state.encounter = null;
   state.deck = [];
@@ -64,6 +72,7 @@ function sail(state) {
   state.report = null;
   state.orders = {};
   state.ready = {};
+  state.shore = {};
 
   for (const captain of Object.values(state.captains)) {
     if (captain.ship === 1) {
@@ -73,7 +82,7 @@ function sail(state) {
 }
 
 function resolveOrders(state) {
-  const { answer, loss, lethal, boss } = state.encounter;
+  const { costs, explanation, lethal, boss, options } = state.encounter;
   const results = {};
   const survivors = [];
 
@@ -82,18 +91,18 @@ function resolveOrders(state) {
     const before = captain.crew;
 
     // A raid targets sailors. A shipwreck can take the captain as well.
-    if (order !== answer) {
-      captain.crew = Math.max(lethal ? 0 : 1, before - loss);
-    }
+    captain.crew = Math.max(lethal ? 0 : 1, before - costs[order]);
 
-    results[id] = { order, lost: before - captain.crew };
+    results[id] = { order, safe: costs[order] === 0, lost: before - captain.crew };
 
     if (captain.crew > 0) {
       survivors.push(id);
     }
   }
 
-  state.report = { answer, results };
+  const safeOrders = options.filter((order) => costs[order] === 0);
+
+  state.report = { safeOrders, explanation, results };
   state.phase = 'report';
 
   if (boss || survivors.length < Object.keys(state.captains).length) {
@@ -125,12 +134,10 @@ export function playKaptain(state, id, action) {
 
     if (ids.every((key) => state.captains[key].ship !== null)) {
       state.deck = chapters.flatMap((group, chapter) => {
-        // An ambush can be survived with exactly ten emergency recruits.
-        const hazards = shuffle(['raid', 'raid', 'wreck', 'wreck', 'ambush']);
-
-        return shuffle(group).map((enemy, index) => encounter(enemy, chapter, hazards[index]));
+        return shuffle(group).map((enemy) => encounter(enemy, chapter));
       });
-      state.deck.push(encounter(shuffle(bosses)[0], 2, 'wreck', true));
+
+      state.deck.push(encounter(shuffle(bosses)[0], 2, true));
       sail(state);
     }
   } else if (state.phase === 'orders' && !state.orders[id]) {
@@ -149,6 +156,26 @@ export function playKaptain(state, id, action) {
     state.ready[id] = true;
 
     if (ids.every((key) => state.ready[key])) {
+      if (state.turn % 5 === 0) {
+        state.phase = 'shore';
+        state.ready = {};
+        state.report = null;
+      } else {
+        sail(state);
+      }
+    }
+
+  // Studying spends the action immediately. The reader decides when to close the book.
+  } else if (state.phase === 'shore' && !state.shore[id] && ['study', 'recruit'].includes(action.type)) {
+    state.shore[id] = action.type;
+
+    if (action.type === 'recruit') {
+      captain.crew += recruits;
+    }
+  } else if (state.phase === 'shore' && state.shore[id] && !state.ready[id] && action.type === 'depart') {
+    state.ready[id] = true;
+
+    if (ids.every((key) => state.ready[key])) {
       sail(state);
     }
   } else {
@@ -159,11 +186,23 @@ export function playKaptain(state, id, action) {
 }
 
 // Both captains get identical clues. Keep future encounters and orders private.
-export function hideKaptainSecrets(snapshot) {
+export function hideKaptainSecrets(snapshot, playerId) {
   delete snapshot.deck;
 
   if (snapshot.encounter) {
-    delete snapshot.encounter.answer;
+    delete snapshot.encounter.costs;
+    delete snapshot.encounter.explanation;
+  }
+
+  if (snapshot.phase === 'shore') {
+    snapshot.recruits = recruits;
+    snapshot.visit = snapshot.shore[playerId];
+  }
+
+  delete snapshot.shore;
+
+  if (snapshot.phase === 'ships' || (snapshot.visit === 'study' && !snapshot.ready[playerId])) {
+    snapshot.bestiary = bestiary;
   }
 
   snapshot.submitted = Object.keys(snapshot.orders ?? {});

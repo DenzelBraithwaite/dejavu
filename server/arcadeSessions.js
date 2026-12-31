@@ -183,7 +183,7 @@ export function getArcadeSnapshot(sessions, gameId, playerId = null) {
   snapshot.participantCount = participantCount(state);
 
   if (gameId === 'kaptain') {
-    hideKaptainSecrets(snapshot);
+    hideKaptainSecrets(snapshot, playerId);
   }
 
   if (gameId === 'mastermind') {

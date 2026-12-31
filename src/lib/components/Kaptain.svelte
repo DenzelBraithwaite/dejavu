@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Anchor, Ship, Users } from 'lucide-svelte';
+  import KaptainBestiary from './KaptainBestiary.svelte';
   import { socket } from '../socket';
   import { arcadeStates, storyArcadeStates } from '../stores/arcade';
   import { campaignState } from '../stores/campaign';
@@ -90,8 +91,8 @@
           <div>
             <small>Three seas · Sixteen encounters</small>
             <h1>Kaptain</h1>
-            <p>The sea lies. Read each sighting and choose one of four orders. The same creature can set a different trap next time.</p>
-            <p>Survive five encounters per chapter and a final boss. In a duel, outlast the other captain. Sink together or both finish and you draw.</p>
+            <p>The sea lies. Read each sighting and choose one of four orders. Several orders may be safe. Others cost different numbers of lives.</p>
+            <p>After every five encounters, recruit sailors or study the bestiary. Survive three chapters and a final boss. In a duel, outlast the other captain. Sink together or both finish and you draw.</p>
             {#if story}
               <button class="primary" on:click={() => begin($campaignState?.sessionMode === 'multiplayer' ? 'versus' : 'solo')}>Board ship</button>
             {:else if game?.participantCount && !versus}
@@ -112,6 +113,10 @@
         <small>Port of departure</small>
         <h2>Choose your ship</h2>
         <p>Crew totals include you. At zero, your voyage ends.</p>
+        <details>
+          <summary>Captain’s Bestiary · Study before sailing</summary>
+          <KaptainBestiary sections={game.bestiary} />
+        </details>
         <div class="fleet">
           {#each game.fleet as ship, index}
             <button class:selected={captain.ship === index} disabled={captain.ship !== null} on:click={() => command('ship', { ship: index })}>
@@ -140,56 +145,78 @@
             </div>
           {/each}
         </div>
-        <small>Chapter {enemy.chapter} / {enemy.sea} · {enemy.boss ? 'Final boss' : game.turn + ' of 16'}</small>
-        {#if game.phase === 'orders'}
-          <h2>{enemy.name}</h2>
-          <p class="clue">{enemy.sighting} {enemy.clue}</p>
-          <p class:alert={enemy.lethal}>Wrong order · Lose up to {enemy.loss} people. {enemy.lethal ? 'Captain at risk.' : 'Captain spared.'}</p>
-          {#if game.submitted.includes(player)}
-            <p role="status">Order sealed. Waiting for your rival…</p>
-          {:else}
-            {#if captain.crew === 1 && captain.ship === 0}
-              <button class="primary" on:click={() => command('hire')}>Hire 10 sailors · Free action</button>
-            {/if}
+        {#if game.phase === 'shore'}
+          <small>Shore leave · {game.turn} encounters survived</small>
+          <h2>{game.turn === 15 ? 'Before the final boss' : 'Chapter ' + enemy.chapter + ' complete'}</h2>
+          {#if game.ready[player]}
+            <p role="status">Waiting for your rival to depart…</p>
+          {:else if !game.visit}
+            <p>Time for one action. The book closes when you sail.</p>
             <div class="orders">
-              {#each enemy.options as order, index}
-                <button on:click={() => command('order', { order })}>
-                  <b>{'ABCD'[index]}</b> {order}
-                </button>
-              {/each}
+              <button on:click={() => command('recruit')}>Recruit {game.recruits} sailors</button>
+              <button on:click={() => command('study')}>Study the Captain’s Bestiary</button>
             </div>
-          {/if}
-        {:else if game.report}
-          {#if finished}
-            <h2>{game.winner === 'tie' ? 'Draw' : game.winner === player ? 'Victory' : 'Lost at sea'}</h2>
           {:else}
-            <h2>{game.report.results[player].order === game.report.answer ? 'Unscathed' : 'Wrong call'}</h2>
-          {/if}
-          <p>{enemy.name} · {enemy.clue}</p>
-          <p class="answer">Safe order — {game.report.answer}</p>
-          {#each versus ? [player, rival] : [player] as id}
-            {@const result = game.report.results[id]}
-            <div class="result">
-              <span>{id === player ? 'You' : game.players[id].name} · {result.order}</span>
-              <b class:alert={result.lost}>{result.lost ? '−' + result.lost : 'No losses'}</b>
-            </div>
-          {/each}
-          {#if finished}
-            <p>{captain.crew ? game.turn : game.turn - 1} of 16 encounters survived.</p>
-            {#if story}
-              <button class="primary" disabled={waitingForPartner} on:click={() => exit()}>{waitingForPartner ? 'Waiting for partner…' : 'Return to story'}</button>
+            {#if game.visit === 'study'}
+              <KaptainBestiary sections={game.bestiary} />
             {:else}
+              <p>{game.recruits} new sailors have joined your crew.</p>
+            {/if}
+            <button class="primary" on:click={() => command('depart')}>Depart →</button>
+          {/if}
+        {:else}
+          <small>Chapter {enemy.chapter} / {enemy.sea} · {enemy.boss ? 'Final boss' : game.turn + ' of 16'}</small>
+          {#if game.phase === 'orders'}
+            <h2>{enemy.name}</h2>
+            <p class="clue">{enemy.sighting} {enemy.clue}</p>
+            <p class:alert={enemy.lethal}>Maximum loss · {enemy.loss} people. {enemy.lethal ? 'Captain at risk.' : 'Captain spared.'}</p>
+            {#if game.submitted.includes(player)}
+              <p role="status">Order sealed. Waiting for your rival…</p>
+            {:else}
+              {#if captain.crew === 1 && captain.ship === 0}
+                <button class="primary" on:click={() => command('hire')}>Hire 10 sailors · Free action</button>
+              {/if}
               <div class="orders">
-                <button class="primary" disabled={game.rematchVotes[player]} on:click={rematch}>
-                  {game.rematchVotes[player] ? 'Waiting for rival…' : 'Sail again'}
-                </button>
-                <button on:click={() => exit()}>Main menu</button>
+                {#each enemy.options as order, index}
+                  <button on:click={() => command('order', { order })}>
+                    <b>{'ABCD'[index]}</b> {order}
+                  </button>
+                {/each}
               </div>
             {/if}
-          {:else}
-            <button class="primary" disabled={game.ready[player]} on:click={() => command('next')}>
-              {game.ready[player] ? 'Waiting for rival…' : 'Sail onward →'}
-            </button>
+          {:else if game.report}
+            {#if finished}
+              <h2>{game.winner === 'tie' ? 'Draw' : game.winner === player ? 'Victory' : 'Lost at sea'}</h2>
+            {:else}
+              <h2>{game.report.results[player].safe ? 'Unscathed' : 'Wrong call'}</h2>
+            {/if}
+            <p>{enemy.name} · {enemy.clue}</p>
+            <p>{game.report.explanation}</p>
+            <p class="answer">{game.report.safeOrders.length === 1 ? 'Safe order' : 'Safe orders'} — {game.report.safeOrders.join(' · ')}</p>
+            {#each versus ? [player, rival] : [player] as id}
+              {@const result = game.report.results[id]}
+              <div class="result">
+                <span>{id === player ? 'You' : game.players[id].name} · {result.order}</span>
+                <b class:alert={result.lost}>{result.lost ? '−' + result.lost : 'No losses'}</b>
+              </div>
+            {/each}
+            {#if finished}
+              <p>{captain.crew ? game.turn : game.turn - 1} of 16 encounters survived.</p>
+              {#if story}
+                <button class="primary" disabled={waitingForPartner} on:click={() => exit()}>{waitingForPartner ? 'Waiting for partner…' : 'Return to story'}</button>
+              {:else}
+                <div class="orders">
+                  <button class="primary" disabled={game.rematchVotes[player]} on:click={rematch}>
+                    {game.rematchVotes[player] ? 'Waiting for rival…' : 'Sail again'}
+                  </button>
+                  <button on:click={() => exit()}>Main menu</button>
+                </div>
+              {/if}
+            {:else}
+              <button class="primary" disabled={game.ready[player]} on:click={() => command('next')}>
+                {game.ready[player] ? 'Waiting for rival…' : game.turn % 5 === 0 ? 'Go ashore →' : 'Sail onward →'}
+              </button>
+            {/if}
           {/if}
         {/if}
       {/if}
@@ -240,6 +267,12 @@
     padding: clamp(16px, 4vw, 50px);
     margin: auto 0;
     overflow-wrap: anywhere;
+  }
+
+  summary {
+    color: #70ecdb;
+    padding: 12px 0;
+    cursor: pointer;
   }
 
   .welcome {

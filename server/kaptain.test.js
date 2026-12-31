@@ -33,13 +33,35 @@ function voyage(players) {
 }
 
 function wrongOrder(game) {
-  return game.encounter.options.find((order) => order !== game.encounter.answer);
+  return game.encounter.options.find((order) => game.encounter.costs[order] > 0);
+}
+
+function safeOrder(game) {
+  return game.encounter.options.find((order) => game.encounter.costs[order] === 0);
+}
+
+function setPenalty(game, amount) {
+  const order = wrongOrder(game);
+
+  game.encounter.costs[order] = amount;
+  return order;
 }
 
 test('All clues have distinct orders and every chapter draws its five creatures once', () => {
   for (const enemy of [...chapters.flat(), ...bosses]) {
-    assert.equal(new Set(enemy.situations.map(([, order]) => order)).size, 4);
-    assert.equal(new Set(enemy.situations.map(([clue]) => clue)).size, 4);
+    assert.ok(enemy.fieldNotes);
+
+    for (const { costs, explanation } of enemy.situations) {
+      const losses = Object.values(costs);
+
+      assert.deepEqual(Object.keys(costs), enemy.orders);
+      assert.ok(losses.every((value) => Number.isInteger(value) && value >= 0));
+      assert.ok(losses.includes(0) && Math.max(...losses) > 0);
+      assert.ok(explanation);
+    }
+
+    assert.equal(new Set(enemy.orders).size, 4);
+    assert.equal(new Set(enemy.situations.map(({ clue }) => clue)).size, 4);
   }
 
   const { game, act, sessions } = voyage(['p2']);
@@ -60,10 +82,16 @@ test('All clues have distinct orders and every chapter draws its five creatures 
 
   for (let turn = 1; turn <= 16; turn += 1) {
     assert.equal(game.captains.p2.crew, 100 + turn);
-    assert.ok(act('p2', 'order', { order: game.encounter.answer }).ok);
+    assert.ok(act('p2', 'order', { order: safeOrder(game) }).ok);
 
     if (turn < 16) {
       assert.ok(act('p2', 'next').ok);
+
+      if (turn % 5 === 0) {
+        assert.equal(game.phase, 'shore');
+        assert.ok(act('p2', 'study').ok);
+        assert.ok(act('p2', 'depart').ok);
+      }
     }
   }
 
@@ -83,8 +111,7 @@ test('Only the lone captain can recruit, repeatedly, and lethal hits can end a r
 
   for (const lethal of [false, true]) {
     game.encounter.lethal = lethal;
-    game.encounter.loss = lethal ? 10 : 100;
-    act('p1', 'order', { order: wrongOrder(game) });
+    act('p1', 'order', { order: setPenalty(game, lethal ? 10 : 100) });
     act('p1', 'next');
     assert.equal(game.captains.p1.crew, 1);
     assert.ok(act('p1', 'hire').ok);
@@ -93,7 +120,7 @@ test('Only the lone captain can recruit, repeatedly, and lethal hits can end a r
   }
 
   game.encounter.lethal = true;
-  act('p1', 'order', { order: wrongOrder(game) });
+  act('p1', 'order', { order: setPenalty(game, 11) });
   assert.equal(game.winner, 'sea');
 });
 
@@ -105,9 +132,8 @@ test('Duels conceal orders, reject duplicates and resolve simultaneous losses fa
     assert.equal(game.captains.p1.crew, 200);
     act('p2', 'ship', { ship: 2 });
     game.encounter.lethal = true;
-    game.encounter.loss = 200;
 
-    const order = wrongOrder(game);
+    const order = setPenalty(game, 200);
 
     assert.equal(act('p1', 'order', { order: 'invalid' }).ok, false);
     assert.ok(act('p1', 'order', { order }).ok);
@@ -117,14 +143,68 @@ test('Duels conceal orders, reject duplicates and resolve simultaneous losses fa
 
     assert.deepEqual(snapshot.submitted, ['p1']);
     assert.equal(snapshot.orders, undefined);
-    assert.equal(snapshot.encounter.answer, undefined);
+    assert.equal(snapshot.encounter.costs, undefined);
+    assert.equal(snapshot.encounter.explanation, undefined);
+    assert.equal(snapshot.bestiary, undefined);
     assert.equal(snapshot.deck, undefined);
     assert.equal(snapshot.captains.p1.crew, 200);
-    assert.ok(act('p2', 'order', { order: tie ? order : game.encounter.answer }).ok);
+    assert.ok(act('p2', 'order', { order: tie ? order : safeOrder(game) }).ok);
     assert.equal(game.winner, tie ? 'tie' : 'p2');
     leaveArcadeGame(sessions, 'kaptain', 'p2');
     assert.equal(game.status, 'waiting');
     leaveArcadeGame(sessions, 'kaptain', 'p1');
     assert.equal(game.status, 'menu');
+  }
+});
+
+test('Shore leave grants one private action per captain and waits for both departures', () => {
+  const { game, act, sessions } = voyage(['p1', 'p2']);
+  const guide = getArcadeSnapshot(sessions, 'kaptain', 'p1').bestiary;
+
+  assert.deepEqual(guide.map((section) => section.entries.length), [5, 5, 5, 3]);
+  act('p1', 'ship', { ship: 0 });
+  act('p2', 'ship', { ship: 2 });
+
+  for (let turn = 1; turn <= 5; turn += 1) {
+    assert.equal(act('p1', 'study').ok, false);
+    act('p1', 'order', { order: safeOrder(game) });
+    act('p2', 'order', { order: safeOrder(game) });
+    act('p1', 'next');
+    act('p2', 'next');
+  }
+
+  assert.equal(act('p2', 'depart').ok, false);
+  assert.ok(act('p1', 'study').ok);
+  assert.equal(act('p1', 'recruit').ok, false);
+  assert.deepEqual(getArcadeSnapshot(sessions, 'kaptain', 'p1').bestiary, guide);
+  assert.equal(getArcadeSnapshot(sessions, 'kaptain', 'p2').bestiary, undefined);
+  assert.ok(act('p2', 'recruit').ok);
+  assert.equal(act('p2', 'recruit').ok, false);
+  assert.equal(act('p2', 'study').ok, false);
+  assert.equal(game.captains.p2.crew, 215);
+  assert.ok(act('p2', 'depart').ok);
+  assert.equal(game.turn, 5);
+  assert.ok(act('p1', 'depart').ok);
+  assert.equal(game.turn, 6);
+  assert.equal(getArcadeSnapshot(sessions, 'kaptain', 'p1').bestiary, undefined);
+});
+
+test('Multiple safe orders and different penalties resolve by order even after shuffling', () => {
+  const { game, act } = voyage(['p1', 'p2']);
+
+  act('p1', 'ship', { ship: 2 });
+  act('p2', 'ship', { ship: 2 });
+
+  for (const losses of [[0, 0, 0, 10], [6, 42, 0, 30]]) {
+    const { options } = game.encounter;
+
+    game.encounter.costs = Object.fromEntries(options.map((order, index) => [order, losses[index]]));
+    act('p1', 'order', { order: options[0] });
+    act('p2', 'order', { order: options[1] });
+    assert.equal(game.report.results.p1.lost, losses[0]);
+    assert.equal(game.report.results.p2.lost, losses[1]);
+    assert.deepEqual(game.report.safeOrders, options.filter((order, index) => losses[index] === 0));
+    act('p1', 'next');
+    act('p2', 'next');
   }
 });
