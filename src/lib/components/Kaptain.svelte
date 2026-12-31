@@ -193,24 +193,20 @@
             {@const outcome = game.report.results[player]}
             {#if finished}
               <h2>{game.winner === 'tie' ? 'Draw' : game.winner === player ? 'Victory' : 'Lost at sea'}</h2>
-            {:else}
-              <h2>{outcome.safe ? 'Unscathed' : 'Wrong call'}</h2>
             {/if}
-            <small>{enemy.name} · {outcome.order}</small>
+            <small>{enemy.name}</small>
             <p class="clue narrative">{outcome.narrative}</p>
-            <details>
-              <summary>{outcome.safe ? 'Why it worked' : 'What went wrong'}</summary>
-              <p>{enemy.clue}</p>
-              <p>{game.report.explanation}</p>
-            </details>
-            <p class="answer">{game.report.safeOrders.length === 1 ? 'Safe order' : 'Safe orders'} — {game.report.safeOrders.join(' · ')}</p>
-            {#each versus ? [player, rival] : [player] as id}
-              {@const result = game.report.results[id]}
+            <div class="result">
+              <span class:alert={!outcome.safe}>{outcome.order}</span>
+              <b class:alert={!outcome.safe}>{outcome.lost ? '−' + outcome.lost : 'No losses'}</b>
+            </div>
+            {#if versus}
+              {@const rivalLoss = game.report.results[rival].lost}
               <div class="result">
-                <span>{id === player ? 'You' : game.players[id].name} · {result.order}</span>
-                <b class:alert={result.lost}>{result.lost ? '−' + result.lost : 'No losses'}</b>
+                <span>{game.players[rival].name}</span>
+                <b class:alert={rivalLoss > 0}>{rivalLoss ? '−' + rivalLoss : 'No losses'}</b>
               </div>
-            {/each}
+            {/if}
             {#if finished}
               <p>{captain.crew ? game.turn : game.turn - 1} of 16 encounters survived.</p>
               {#if story}
@@ -310,7 +306,7 @@
     text-shadow: 0 0 24px #ac5ffc88;
   }
 
-  small, .answer, b {
+  small, b {
     color: #70ecdb;
   }
 

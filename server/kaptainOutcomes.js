@@ -92,8 +92,8 @@ export const outcomes = {
   },
 
   fiber: {
-    safe: 'You press the fibers into the gap. The stream slows to a drip, then stops. She smiles and holds up a little wooden boat patched in exactly the same way.',
-    danger: 'The gap splits wide. As water tears through the lower deck, she stands on the steps with the unused bundle still in her hands.'
+    safe: 'You take the bundle and press the fibers into the gap. The last few drops land in your palm. By the time you look up to thank her, she’s gone.',
+    danger: 'You wave her away. She shrugs and walks down the steps into the sea. A plank gives way beneath your boots, and water floods the lower deck.'
   },
 
   hatch: {
@@ -218,7 +218,7 @@ export const outcomes = {
 
   broth: {
     safe: 'The cook lifts the lid. One whiff of garlic and Empusa bares a pair of long, white fangs. “You said it was onion!” she shrieks, unfolding two leathery wings and vanishing into the night.',
-    danger: 'Empusa waits until the cook turns away. Then the fangs come out. By the time the smell of garlic drives her back into the sky, she’s had her supper.'
+    danger: 'Empusa waits until the cook turns away. Then the fangs come out. She leaves a bloody napkin folded beside her untouched bowl and takes off into the night.'
   },
 
   beat: {

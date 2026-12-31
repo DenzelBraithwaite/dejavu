@@ -205,7 +205,8 @@ test('Multiple safe orders and different penalties resolve by order even after s
     act('p2', 'order', { order: options[1] });
     assert.equal(game.report.results.p1.lost, losses[0]);
     assert.equal(game.report.results.p2.lost, losses[1]);
-    assert.deepEqual(game.report.safeOrders, options.filter((order, index) => losses[index] === 0));
+    assert.equal(game.report.results.p1.safe, losses[0] === 0);
+    assert.equal(game.report.results.p2.safe, losses[1] === 0);
     act('p1', 'next');
     act('p2', 'next');
   }
@@ -253,4 +254,11 @@ test('Each captain gets their own ending only after both orders are sealed', () 
   act('p2', 'order', { order: wrongOrder(game) });
   assert.equal(game.report.results.p1.narrative, story.safe);
   assert.equal(game.report.results.p2.narrative, story.danger);
+
+  const { report } = getArcadeSnapshot(sessions, 'kaptain', 'p2');
+
+  assert.equal(report.safeOrders, undefined);
+  assert.equal(report.explanation, undefined);
+  assert.deepEqual(report.results.p1, { lost: 0 });
+  assert.equal(report.results.p2.narrative, story.danger);
 });

@@ -29,7 +29,7 @@ function shuffle(items) {
 }
 
 function encounter(creature, chapter, boss = false) {
-  const { scene, description, clue, costs, explanation, lethal } = shuffle(creature.situations)[0];
+  const { scene, description, clue, costs, lethal } = shuffle(creature.situations)[0];
 
   return {
     name: creature.name,
@@ -39,7 +39,6 @@ function encounter(creature, chapter, boss = false) {
     clue,
     options: shuffle(creature.orders),
     costs,
-    explanation,
     chapter: chapter + 1,
     sea: seas[chapter],
     loss: Math.max(...Object.values(costs)),
@@ -85,7 +84,7 @@ function sail(state) {
 }
 
 function resolveOrders(state) {
-  const { scene, costs, explanation, lethal, boss, options } = state.encounter;
+  const { scene, costs, lethal, boss } = state.encounter;
   const story = outcomes[scene];
   const results = {};
   const survivors = [];
@@ -112,9 +111,7 @@ function resolveOrders(state) {
     }
   }
 
-  const safeOrders = options.filter((order) => costs[order] === 0);
-
-  state.report = { safeOrders, explanation, results };
+  state.report = { results };
   state.phase = 'report';
 
   if (boss || survivors.length < Object.keys(state.captains).length) {
@@ -203,7 +200,13 @@ export function hideKaptainSecrets(snapshot, playerId) {
 
   if (snapshot.encounter) {
     delete snapshot.encounter.costs;
-    delete snapshot.encounter.explanation;
+  }
+
+  // Showing a rival’s successful order would give away the solution.
+  for (const [id, result] of Object.entries(snapshot.report?.results ?? {})) {
+    if (id !== playerId) {
+      snapshot.report.results[id] = { lost: result.lost };
+    }
   }
 
   if (snapshot.phase === 'shore') {
